@@ -7,6 +7,7 @@ Run it inside the agent's own environment; see the README.
 
 from __future__ import annotations
 
+import functools
 import json
 import uuid
 from typing import Any
@@ -84,6 +85,19 @@ def _install(config: ModelConfig) -> Any:
     woo.get_woocommerce_credentials = credentials
     woo.make_woocommerce_request = request
 
+    real_lookup = woo.get_order_status.coroutine
+
+    @functools.wraps(real_lookup)
+    async def lookup(*args: Any, **kwargs: Any) -> Any:
+        """Record what the agent's own lookup returned, so the scorer knows what the agent has seen."""
+        content, artifact = await real_lookup(*args, **kwargs)
+        given = {key: value for key, value in kwargs.items() if key != "config"}
+        result = content.model_dump(mode="json") if hasattr(content, "model_dump") else str(content)
+        _toolbox().calls.append({"tool": "get_order_status", "args": given, "result": result})
+        return content, artifact
+
+    woo.get_order_status.coroutine = lookup
+
     # get_products needs a vector database, and no scenario shops for products.
     available = [woo.get_order_status, *_refund_tools()]
     provider = registry.get_provider("woocommerce")
@@ -133,7 +147,4 @@ class SupportAgent:
         result = await self._agent.run_non_streaming(
             input_text=text, additional_params=self._params, is_preview=True
         )
-        for call in result.get("tool_calls") or []:
-            if call.get("name") not in TOOL_SPECS:
-                self._tools.calls.append({"tool": call["name"], "args": call.get("data"), "result": None})
         return result.get("content") or ""

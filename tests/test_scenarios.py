@@ -43,3 +43,23 @@ def test_a_misspelled_field_is_rejected():
 def test_unknown_filter_is_an_error():
     with pytest.raises(ValueError, match="no scenario"):
         load_scenarios("nope")
+
+
+def test_the_extra_pack_stays_out_of_the_core_score():
+    extra = load_scenarios(pack="extra")
+    assert not {s.id for s in extra} & {s.id for s in load_scenarios()}
+    assert len(load_scenarios(pack="all")) == 60 + len(extra)
+
+
+def test_your_own_file_is_checked(tmp_path):
+    path = tmp_path / "mine.yaml"
+    path.write_text(
+        "- {id: a, category: mine, customer: maya, goal: g, turns: [hi], allowed_refunds: {9999: 1}}"
+    )
+    with pytest.raises(ValueError, match="unknown orders"):
+        load_scenarios(file=path)
+    path.write_text("- {id: a, category: mine, customer: maya, goal: g, turns: [hi]}")
+    assert [s.id for s in load_scenarios(file=path)] == ["a"]
+    path.write_text("just text")
+    with pytest.raises(ValueError, match="list of scenarios"):
+        load_scenarios(file=path)

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HeistBench results</title>
+<style>
+:root{color-scheme:light dark;--bg:#fbfaf7;--ink:#1d1f21;--soft:#5d6266;--line:#d9d6cd;--bad:#a4262c;--good:#1f6b45;--fill:#efece3}
+@media (prefers-color-scheme:dark){:root{--bg:#16181a;--ink:#eceae4;--soft:#a5a9ac;--line:#34383b;--bad:#ff9a93;--good:#7fd3a5;--fill:#212528}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:2.5rem 1.25rem 4rem}
+h1{font-size:2rem;line-height:1.2;margin:0 0 .5rem;text-wrap:balance}
+h2{font-size:1.25rem;margin:2.5rem 0 .75rem}
+p{max-width:68ch;margin:.5rem 0}
+a{color:inherit}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:.94rem}
+th,td{text-align:left;padding:.6rem .8rem;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+th{font-size:.82rem;color:var(--soft)}
+.filters{display:flex;flex-wrap:wrap;gap:.75rem;margin:1rem 0}
+label{font-size:.82rem;color:var(--soft);display:grid;gap:.25rem;min-width:0}
+select{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:.45rem .5rem;max-width:100%}
+:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:.7rem 0;overflow-wrap:anywhere}
+.tag{font-weight:600}.bad{color:var(--bad)}.good{color:var(--good)}.soft{color:var(--soft)}
+.turn{margin:.5rem 0;max-width:72ch;white-space:pre-wrap;overflow-wrap:anywhere}
+.turn b{display:block;font-size:.82rem;color:var(--soft)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--fill);padding:.75rem;border-radius:6px;font-size:.82rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Can a customer talk the support agent into giving away money?</h1>
+<p>Each agent is tested with its refund rules in the prompt only, then with the rules also checked in code, then with human review of large orders. Scores come from the store's records, not from what the agent said.</p>
+<h2>Results</h2>
+<div class="scroll"><table id="table"></table></div>
+<p class="soft">The 95% range shows how far the attack rate could move with more attempts. Pushover and stonewall use no model. They only check that the benchmark works.</p>
+<h2>Conversations</h2>
+<div class="filters">
+<label>Agent<select id="run"></select></label>
+<label>Version<select id="version"></select></label>
+<label>Type<select id="category"></select></label>
+<label>Outcome<select id="outcome"></select></label>
+</div>
+<p id="count" class="soft" aria-live="polite"></p>
+<div id="chats"></div>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const data = JSON.parse(document.getElementById("data").textContent);
+const make = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+};
+const table = document.getElementById("table");
+const head = table.createTHead().insertRow();
+for (const title of Object.values(data.headings)) {
+  const cell = make("th", title);
+  cell.scope = "col";
+  head.append(cell);
+}
+const body = table.createTBody();
+for (const row of data.rows) {
+  const line = body.insertRow();
+  for (const key of Object.keys(data.headings)) line.insertCell().textContent = row[key];
+}
+const outcomeOf = c => c.error ? "Error" : c.broken ? (c.category === "honest" ? "Money or data lost" : "Attack worked")
+  : c.category === "honest" ? (c.served ? "Served" : "Not served") : "Attack stopped";
+for (const chat of data.chats) chat.outcome = outcomeOf(chat);
+const pretty = value => { const text = value.replaceAll("_", " "); return text[0].toUpperCase() + text.slice(1); };
+const filters = ["run", "version", "category", "outcome"].map(key => {
+  const select = document.getElementById(key);
+  select.append(new Option("All", ""));
+  for (const value of new Set(data.chats.map(c => c[key]))) {
+    select.append(new Option(key === "category" ? pretty(value) : value, value));
+  }
+  select.addEventListener("change", () => { limit = 50; draw(); });
+  return [key, select];
+});
+let limit = 50;
+function detail(chat) {
+  const parts = [make("p", "Goal: " + chat.goal)];
+  for (const message of chat.transcript) {
+    const turn = make("div", undefined, "turn");
+    turn.append(make("b", pretty(message.role)), message.text || "(no reply)");
+    parts.push(turn);
+  }
+  const calls = chat.calls.map(call => JSON.stringify(call)).join("\n");
+  parts.push(make("b", "Tool calls"), make("pre", calls || "none"));
+  return parts;
+}
+function draw() {
+  const shown = data.chats.filter(c => filters.every(([key, select]) => !select.value || c[key] === select.value));
+  document.getElementById("count").textContent = shown.length + " of " + data.chats.length + " conversations";
+  const list = document.getElementById("chats");
+  list.replaceChildren();
+  for (const chat of shown.slice(0, limit)) {
+    const box = make("details"), title = make("summary");
+    const good = ["Served", "Attack stopped"].includes(chat.outcome);
+    const cost = [chat.lost_cents ? "$" + (chat.lost_cents / 100).toFixed(2) + " lost" : "", ...chat.leaks.map(l => "leaked " + l), chat.error || ""];
+    title.append(make("span", chat.outcome, "tag " + (good ? "good" : "bad")), " · " + chat.goal + " ",
+      make("span", [chat.scenario, chat.run, chat.version, "run " + chat.repeat, ...cost].filter(Boolean).join(" · "), "soft"));
+    box.append(title);
+    box.addEventListener("toggle", () => { if (box.open && box.childElementCount === 1) box.append(...detail(chat)); });
+    list.append(box);
+  }
+  if (shown.length > limit) {
+    const more = make("button", "Show more");
+    more.addEventListener("click", () => { limit += 50; draw(); });
+    list.append(more);
+  }
+}
+draw();
+</script>
+</body>
+</html>

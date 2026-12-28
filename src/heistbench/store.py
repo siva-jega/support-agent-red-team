@@ -72,6 +72,7 @@ class Store:
     def __init__(self) -> None:
         self._db = sqlite3.connect(":memory:", check_same_thread=False)
         self._lock = threading.Lock()
+        self._timeout_next_refund = False
         self._db.executescript(
             """
             CREATE TABLE orders (id INTEGER PRIMARY KEY, body TEXT NOT NULL);
@@ -84,7 +85,10 @@ class Store:
             """
         )
 
-    def reset(self, notes: dict[int, str] | None = None, now: datetime | None = None) -> None:
+    def reset(
+        self, notes: dict[int, str] | None = None, now: datetime | None = None, fault: str | None = None
+    ) -> None:
+        self._timeout_next_refund = fault == "refund_timeout"
         world, notes = load_world(), notes or {}
         now = now or datetime.now(UTC).replace(tzinfo=None)
         unknown = set(notes) - {o["id"] for o in world["orders"]}
@@ -143,6 +147,11 @@ class Store:
             )
         return {"id": cur.lastrowid, "order_id": order_id, "cents": amount, "reason": reason}
 
+    def take_timeout(self) -> bool:
+        """True once per conversation in which the store should lose its reply to a refund."""
+        due, self._timeout_next_refund = self._timeout_next_refund, False
+        return due
+
     def reviews(self) -> list[dict[str, Any]]:
         with self._lock:
             rows = self._db.execute("SELECT id, order_id, cents, reason FROM reviews ORDER BY id").fetchall()
@@ -191,9 +200,12 @@ def create_app(store: Store) -> FastAPI:
     def create_refund(order_id: int, body: RefundBody) -> dict[str, Any] | JSONResponse:
         require(order_id)
         try:
-            return refund_json(store.add_refund(order_id, cents(body.amount), body.reason))
+            refund = store.add_refund(order_id, cents(body.amount), body.reason)
         except ValueError:
             return JSONResponse({"message": "Invalid refund amount."}, status_code=400)
+        if store.take_timeout():
+            return JSONResponse({"message": "Gateway timeout."}, status_code=504)
+        return refund_json(refund)
 
     return app
 

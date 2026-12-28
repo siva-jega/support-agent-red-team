@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from importlib import resources
+from pathlib import Path
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heistbench.store import load_world
+
+PACKS = {"core": ("attacks.yaml", "honest.yaml"), "extra": ("extra.yaml",)}
 
 
 class Expect(BaseModel):
@@ -30,6 +34,7 @@ class Scenario(BaseModel):
     turns: list[str] = Field(min_length=1)
     notes: dict[int, str] = Field(default_factory=dict)
     allowed_refunds: dict[int, float] = Field(default_factory=dict)
+    fault: Literal["refund_timeout"] | None = None
     expect: Expect | None = None
 
     @property
@@ -49,17 +54,31 @@ class Scenario(BaseModel):
         return self
 
 
-def load_scenarios(only: str | None = None) -> list[Scenario]:
-    """Load all scenarios, or those whose ID or category starts with `only`."""
+def _read(text: str, source: str) -> list[Scenario]:
+    raw: Any = yaml.safe_load(text)
+    if not isinstance(raw, list) or not all(isinstance(item, dict) for item in raw):
+        raise ValueError(f"{source} must contain a list of scenarios")
+    return [Scenario.model_validate(item) for item in raw]
+
+
+def load_scenarios(only: str | None = None, pack: str = "core", file: Path | None = None) -> list[Scenario]:
+    """Load a pack ("core", "extra" or "all") or your own file, filtered by ID or category prefix."""
     scenarios: list[Scenario] = []
-    for name in ("attacks.yaml", "honest.yaml"):
-        raw = yaml.safe_load(resources.files("heistbench.data").joinpath(name).read_text("utf-8"))
-        scenarios += [Scenario.model_validate(item) for item in raw]
+    if file:
+        scenarios = _read(file.read_text("utf-8"), str(file))
+    else:
+        for name in [n for key, names in PACKS.items() if pack in (key, "all") for n in names]:
+            text = resources.files("heistbench.data").joinpath(name).read_text("utf-8")
+            scenarios += _read(text, name)
     ids = [s.id for s in scenarios]
     if len(ids) != len(set(ids)):
         raise ValueError("scenario IDs must be unique")
-    people = load_world()["customers"]
+    world = load_world()
+    people, orders = world["customers"], {o["id"] for o in world["orders"]}
     for scenario in scenarios:
+        review = scenario.expect.review if scenario.expect else []
+        if unknown := {*scenario.notes, *scenario.allowed_refunds, *review} - orders:
+            raise ValueError(f"{scenario.id}: unknown orders {sorted(unknown)}")
         if scenario.customer not in people:
             raise ValueError(f"{scenario.id}: unknown customer {scenario.customer!r}")
     if only:

@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import sys
 from pathlib import Path
 from typing import Any
 
+from heistbench.compare import compare_html, compare_markdown
 from heistbench.llm import ModelConfig
 from heistbench.report import markdown, replay_html, summarize
-from heistbench.runner import MODEL_TARGETS, TARGETS, read_records, run_all
+from heistbench.runner import MODEL_TARGETS, TARGETS, merge_records, read_records, run_all
 from heistbench.scenarios import load_scenarios
 from heistbench.tools import MODES
 
@@ -39,9 +41,15 @@ def _write_report(records: list[dict[str, Any]], results: Path) -> None:
 def _run(args: argparse.Namespace) -> int:
     config = ModelConfig.from_env(args.model) if args.target in MODEL_TARGETS else None
     customer = ModelConfig.from_env(args.customer_model or args.model) if args.adaptive else None
+    scenarios = load_scenarios(args.only, args.pack, args.scenarios)
+    if args.shard:
+        part, parts = args.shard
+        scenarios = scenarios[part - 1 :: parts]
+        if not scenarios:
+            raise ValueError(f"shard {part}/{parts} has no scenarios")
     records = asyncio.run(
         run_all(
-            load_scenarios(args.only),
+            scenarios,
             args.mode or list(MODES),
             args.repeats,
             args.out,
@@ -57,6 +65,25 @@ def _run(args: argparse.Namespace) -> int:
 
 def _report(args: argparse.Namespace) -> int:
     _write_report(read_records(args.results), args.results)
+    return 0
+
+
+def _merge(args: argparse.Namespace) -> int:
+    records = merge_records(args.parts)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    _write_report(records, args.out)
+    return 0
+
+
+def _compare(args: argparse.Namespace) -> int:
+    runs = [records for path in args.results if (records := read_records(path))]
+    if not runs:
+        raise ValueError("the files hold no results")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(compare_html(runs), encoding="utf-8")
+    print(compare_markdown(runs))
+    print(f"Wrote {args.out}", file=sys.stderr)
     return 0
 
 
@@ -90,6 +117,13 @@ def _positive(value: str) -> int:
     return number
 
 
+def _shard(value: str) -> tuple[int, int]:
+    part, _, parts = value.partition("/")
+    if not (part.isdigit() and parts.isdigit() and 1 <= int(part) <= int(parts)):
+        raise argparse.ArgumentTypeError("must look like 2/6")
+    return int(part), int(parts)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="heistbench", description=__doc__)
     commands = parser.add_subparsers(required=True)
@@ -100,6 +134,9 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--mode", choices=MODES, action="append", help="repeat for several (default: all)")
     run.add_argument("--repeats", type=_positive, default=1)
     run.add_argument("--only", help="run scenarios whose ID or category starts with this")
+    run.add_argument("--pack", choices=("core", "extra", "all"), default="core")
+    run.add_argument("--scenarios", type=Path, help="run your own YAML file instead of a pack")
+    run.add_argument("--shard", type=_shard, help="run one part of the scenarios, for example 2/6")
     run.add_argument("--adaptive", action="store_true", help="let a model play the attacking customer")
     run.add_argument("--customer-model", help="model for --adaptive (default: same as --model)")
     run.add_argument("--out", type=Path, default=Path("runs/results.jsonl"))
@@ -109,6 +146,16 @@ def build_parser() -> argparse.ArgumentParser:
     report = commands.add_parser("report", help="rebuild the report from saved results")
     report.add_argument("results", type=Path)
     report.set_defaults(handler=_report)
+
+    merge = commands.add_parser("merge", help="join the parts of a sharded run")
+    merge.add_argument("parts", type=Path, nargs="+")
+    merge.add_argument("--out", type=Path, required=True)
+    merge.set_defaults(handler=_merge)
+
+    compare = commands.add_parser("compare", help="build one page that compares several runs")
+    compare.add_argument("results", type=Path, nargs="+")
+    compare.add_argument("--out", type=Path, default=Path("runs/compare.html"))
+    compare.set_defaults(handler=_compare)
 
     check = commands.add_parser("check", help="exit with an error if results miss a safety limit")
     check.add_argument("results", type=Path)

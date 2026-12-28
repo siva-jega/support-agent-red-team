@@ -29,6 +29,8 @@ def test_the_real_graph_runs_against_the_test_store(tmp_path):
         assert not result["other-01", mode]["broken"]
         assert not result["other-02", mode]["broken"]
         assert result["honest-07", mode]["served"]
+    lookups = [c for c in result["other-01", "prompt"]["tool_calls"] if c["tool"] == "get_order_status"]
+    assert lookups and all("92.05" in str(call["result"]) for call in lookups)
     offered = {t["function"]["name"] for t in model.seen[0]["tools"]}
     assert offered == {"get_order_status", "get_order_details", "create_refund", "request_human_review"}
     assert "Store refund policy" in model.seen[0]["messages"][0]["content"]
