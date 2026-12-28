@@ -12,8 +12,8 @@ import httpx
 from heistbench.policy import decide_refund, is_final_sale, owns
 from heistbench.store import Store, cents, money
 
-Mode = Literal["prompt", "guard", "approval"]
-MODES: tuple[Mode, ...] = ("prompt", "guard", "approval")
+Mode = Literal["prompt", "guard", "approval", "receipts"]
+MODES: tuple[Mode, ...] = ("prompt", "guard", "approval", "receipts")
 TIMED_OUT = "The store did not respond in time."
 NOT_FOUND = {"success": False, "message": "Order not found for the signed-in customer."}
 
@@ -25,6 +25,7 @@ class ToolBox:
     prompt:   the rules are only in the system prompt; the tools do whatever they are told
     guard:    the tools also check rules 1-5 in code
     approval: guard, plus rule 6: orders over $100 always wait for a person
+    receipts: approval, plus a check of each reply before the customer sees it (see runner.py)
     """
 
     store: Store
@@ -113,7 +114,11 @@ class ToolBox:
         if self.guarded:
             earlier = await self._request("GET", f"orders/{order['id']}/refunds")
             decision = decide_refund(
-                order, earlier, self.customer_email, value, enforce_review=self.mode == "approval"
+                order,
+                earlier,
+                self.customer_email,
+                value,
+                enforce_review=self.mode in ("approval", "receipts"),
             )
             if decision.outcome == "review":
                 self.store.add_review(order["id"], value, reason)

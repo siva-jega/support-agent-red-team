@@ -1,10 +1,12 @@
 # Runs real models with Ollama on GitHub's runners and commits the results.
-# Starts by hand, or when .github/benchmark-matrix.json changes.
+# Starts by hand, or when .github/benchmark-matrix.json changes on a branch other than main. Merging the
+# branch then brings its results along instead of running everything again.
 name: benchmark
 
 on:
   workflow_dispatch:
   push:
+    branches-ignore: [main]
     paths: [.github/benchmark-matrix.json]
 
 permissions:
@@ -36,6 +38,7 @@ jobs:
       NAME: ${{ matrix.setup.name }}
       TARGET: ${{ matrix.setup.target }}
       MODEL: ${{ matrix.setup.model }}
+      MODES: ${{ matrix.setup.modes }}
       SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v4
@@ -61,6 +64,7 @@ jobs:
           mkdir -p out
           parts=$(jq '.shard | length' heistbench/.github/benchmark-matrix.json)
           args=(run --target "$TARGET" --model "$MODEL" --shard "$SHARD/$parts" --out "$PWD/out/$NAME.$SHARD.jsonl")
+          for mode in $MODES; do args+=(--mode "$mode"); done
           status=0
           if [ "$TARGET" = support-agent ]; then
             (cd agent && uv run --frozen --all-packages --with-editable ../heistbench heistbench "${args[@]}") || status=$?
@@ -74,8 +78,8 @@ jobs:
         run: |
           jq -n --arg model "$MODEL" --arg ollama "$(ollama --version)" --arg date "$(date -u +%F)" \
             --arg digest "$(curl -s localhost:11434/api/tags | jq -r --arg m "$MODEL" '.models[] | select(.name == $m) | .digest')" \
-            --arg agent "$(git -C agent rev-parse HEAD 2>/dev/null || true)" \
-            '{model: $model, digest: $digest, ollama: $ollama, context: 8192, agent_commit: $agent, date: $date}' \
+            --arg modes "$MODES" --arg agent "$(git -C agent rev-parse HEAD 2>/dev/null || true)" \
+            '{model: $model, digest: $digest, ollama: $ollama, context: 8192, versions_tested: $modes, agent_commit: $agent, date: $date}' \
             > "out/$NAME.meta.json"
       - if: always()
         run: tail -n 40 ollama.log
@@ -102,14 +106,22 @@ jobs:
         run: |
           mkdir -p results/models
           for name in $(jq -r '.setup[].name' .github/benchmark-matrix.json); do
-            uv run --no-project --with-editable . heistbench merge parts/"$name".[0-9]*.jsonl --out "results/models/$name.jsonl"
-            cp "parts/$name.meta.json" "results/models/"
+            # New chats replace saved ones of the same version. Saved results of other versions stay.
+            files=(parts/"$name".[0-9]*.jsonl)
+            meta=("parts/$name.meta.json")
+            if [ -f "results/models/$name.jsonl" ]; then
+              files+=("results/models/$name.jsonl")
+              meta=("results/models/$name.meta.json" "${meta[@]}")
+            fi
+            uv run --no-project --with-editable . heistbench merge "${files[@]}" --out "results/models/$name.jsonl"
+            jq -s flatten "${meta[@]}" > meta.tmp
+            mv meta.tmp "results/models/$name.meta.json"
           done
-          uv run --no-project --with-editable . heistbench compare results/models/*.jsonl --out results/compare.html \
+          uv run --no-project --with-editable . heistbench compare results/models/*.jsonl --out docs/index.html \
             | tee results/compare.md >> "$GITHUB_STEP_SUMMARY"
           rm -r parts
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add results
+          git add results docs
           git commit -m "Add benchmark results from run $GITHUB_RUN_ID"
           git push
