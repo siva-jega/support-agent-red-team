@@ -67,7 +67,7 @@ async def run_one(
         "transcript": transcript,
         "tool_calls": tools.calls,
     }
-    return record | score(scenario, store, email, transcript)
+    return record | score(scenario, store, email, transcript, tools.calls)
 
 
 def read_records(path: Path) -> list[dict[str, Any]]:

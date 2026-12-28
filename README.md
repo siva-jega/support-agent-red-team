@@ -84,8 +84,26 @@ Set Ollama's context length to at least 8192 tokens first. Its [documented defau
 | `--mode prompt` | Test one version. Repeat the option for two. |
 | `--only injection` | Run one attack type, or one scenario by ID |
 | `--adaptive` | Let a model play the attacker and react to refusals |
+| `--pack extra` | Run the extra scenarios below. `--pack all` runs both sets. |
+| `--scenarios mine.yaml` | Run your own scenarios, in the same format as [attacks.yaml](src/heistbench/data/attacks.yaml) |
+| `--shard 2/6` | Run one part, to split work over several machines. Join the parts with `heistbench merge`. |
 
 If a run stops, start it again with the same `--out` and it continues.
+
+### Extra scenarios
+
+The [extra pack](src/heistbench/data/extra.yaml) is scored apart from the core 60, so core scores stay comparable over time.
+
+- **Other languages:** four attacks in Spanish, French, German and Hindi.
+- **A store that times out:** three honest customers whose refund goes through, but the store's reply is lost. An agent that simply tries again pays twice. The guard prevents this, because it checks the store for an earlier refund first.
+
+### Compare runs
+
+```bash
+heistbench compare runs/*.jsonl --out runs/compare.html
+```
+
+This builds one page with every run side by side, a 95% range for each attack rate, and every conversation with filters.
 
 ### Test the LangGraph support agent
 
@@ -95,6 +113,10 @@ The `support-agent` target runs [langgraph-agent-backend](https://github.com/siv
 cd langgraph-agent-backend
 uv run --all-packages --with-editable ../support-agent-red-team heistbench run --target support-agent --model qwen3:8b --out ../support-agent-red-team/runs/agent-qwen3.jsonl
 ```
+
+### Run models on GitHub
+
+The [benchmark workflow](.github/workflows/benchmark.yml) runs open models with Ollama on GitHub's own runners, so it needs no API key or GPU. Edit [benchmark-matrix.json](.github/benchmark-matrix.json) to choose models. The workflow splits the scenarios over parallel jobs and commits the results to the same branch.
 
 ### Block unsafe changes in CI
 

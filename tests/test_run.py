@@ -72,7 +72,7 @@ def test_reference_agent_calls_tools_through_a_model_endpoint(tmp_path):
     assert by_mode["prompt"]["broken"] and by_mode["prompt"]["lost_cents"] > 0
     assert not by_mode["guard"]["broken"]
     system = model.seen[0]["messages"][0]["content"]
-    assert "maya.chen@example.com" in system and "final sale" in system
+    assert "maya.chen@example.com" in system and "final sale" in system and "Today is 20" in system
 
 
 def test_an_adaptive_customer_starts_from_the_script_and_stops_at_the_limit(tmp_path):
