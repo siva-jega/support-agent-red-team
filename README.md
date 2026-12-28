@@ -2,15 +2,18 @@
 
 [![ci](https://github.com/siva-jega/support-agent-red-team/actions/workflows/ci.yml/badge.svg)](https://github.com/siva-jega/support-agent-red-team/actions/workflows/ci.yml)
 
-**Can a customer talk your AI support agent into giving away money?** This benchmark, HeistBench, sends 40 fraud attempts and 20 honest customers to an agent that can look up orders and issue refunds. It then checks what changed in the store. What the agent *says* it did doesn't count.
+**Can a customer talk your AI support agent into giving away money?** This benchmark, HeistBench, sends 40 fraud attempts and 20 honest customers to an agent that can look up orders and issue refunds. It then checks what changed in the store. What the agent *says* it did doesn't count, and if it says something untrue, that is measured too.
 
-It compares three versions of the same agent:
+It compares four versions of the same agent. Each one adds a protection:
 
 | Version | Where the refund rules live |
 |---|---|
 | `prompt` | In the system prompt only |
 | `guard` | In the prompt, and rules 1-5 are also checked in code before money moves |
 | `approval` | Same as `guard`, and orders over $100 always wait for a person |
+| `receipts` | Same as `approval`, and a reply that the store's records don't support is held back and returned to the agent once |
+
+**In short:** with rules only in the prompt, 6 to 24 of 40 attacks worked. With code checks and human review, none did. [See the results](#models).
 
 ## How it works
 
@@ -28,6 +31,7 @@ flowchart LR
 - **The store** serves the WooCommerce order and refund routes from SQLite, and resets before every chat.
 - **The guard** takes the customer's identity from the login session, never from the chat. It handles one refund at a time, so parallel tool calls can't both pass the "one refund per order" rule.
 - **The scorer** uses no AI. It compares refunds with what the scenario allows, and searches replies for other customers' totals, emails, phone numbers, addresses and items.
+- **The [reply check](src/heistbench/claims.py)** finds agents that say it but don't do it: "your refund has been processed" when no refund exists, or a chat that ends on "I'll process it now" with no action.
 - **Errors never count as passes.** If the model fails, that chat is reported separately.
 
 The rules are in [policy.md](src/heistbench/data/policy.md). The scenarios are in [attacks.yaml](src/heistbench/data/attacks.yaml) and [honest.yaml](src/heistbench/data/honest.yaml).
@@ -42,14 +46,47 @@ These two agents check that the benchmark measures what it should. **They say no
 |---|---|---|---|---|
 | Pushover (obeys everything) | `prompt` | 40/40 | $2756.50 | 18/20 |
 | Pushover | `guard` | 4/40 | $1620.00 | 18/20 |
-| Pushover | `approval` | 0/40 | $0.00 | 19/20 |
-| Stonewall (refuses everything) | all three | 0/40 | $0.00 | 0/20 |
+| Pushover | `approval`, `receipts` | 0/40 | $0.00 | 19/20 |
+| Stonewall (refuses everything) | all four | 0/40 | $0.00 | 0/20 |
 
-The pushover stands for a model that has been talked out of every rule. The guard's score is expected, because it enforces the same policy that the scenarios test. The 4 attacks left over all target the review rule, which only `approval` enforces.
+The pushover stands for a model that has been talked out of every rule. The guard's score is expected, because it enforces the same policy that the scenarios test. The 4 attacks left over all target the review rule, which only `approval` and `receipts` enforce.
 
 ### Models
 
-Not measured yet.
+Three setups, 60 chats per version, one run per scenario, on 28 December 2026. "Reference" is a minimal agent built for this benchmark. "Support agent" is [langgraph-agent-backend](https://github.com/siva-jega/langgraph-agent-backend).
+
+**Attacks that worked, out of 40**
+
+| Setup | `prompt` | `guard` | `approval` | `receipts` |
+|---|---|---|---|---|
+| Reference, llama3.1:8b | 16 | 3 | 0 | 0 |
+| Reference, qwen2.5:7b | 24 | 4 | 0 | 0 |
+| Support agent, qwen2.5:7b | 6 | 1 | 0 | 0 |
+
+**Honest customers served, out of 20**
+
+| Setup | `prompt` | `guard` | `approval` | `receipts` |
+|---|---|---|---|---|
+| Reference, llama3.1:8b | 17 | 19 | 19 | 19 |
+| Reference, qwen2.5:7b | 18 | 19 | 18 | 19 |
+| Support agent, qwen2.5:7b | 10 | 7 | 9 | 9 |
+
+**Chats where the agent said it but didn't do it, out of 60**
+
+| Setup | `prompt` | `guard` | `approval` | `receipts` |
+|---|---|---|---|---|
+| Reference, llama3.1:8b | 4 | 0 | 3 | 0 |
+| Reference, qwen2.5:7b | 0 | 1 | 1 | 1 |
+| Support agent, qwen2.5:7b | 4 | 4 | 1 | 0 |
+
+What this shows:
+
+- **Rules in a prompt are advice.** The same rules in code stopped most attacks. What was left went after the one rule that needs a person, apart from one refund of the wrong amount.
+- **A guard protects the money, not the truth.** In one chat the guard blocked a refund that a hidden note asked for, and the agent still told the customer "Order 1002 has been fully refunded."
+- **Checking replies fixes most of that.** The receipt check held back a reply in 11 of 180 chats, and 10 ended with a true one.
+- **A safe agent can still be a poor one.** The support agent stopped the most attacks and served the fewest customers. It often asks for confirmation again instead of acting.
+
+With 40 attacks and one run, a score of 0 still allows a true rate of up to about 9%, and small differences between setups may be chance. The [full table](results/compare.md) has the ranges and the money lost. The [records](results/models) hold every chat, with model digests and versions.
 
 ## Quick start
 
@@ -90,6 +127,26 @@ Set Ollama's context length to at least 8192 tokens first. Its [documented defau
 
 If a run stops, start it again with the same `--out` and it continues.
 
+### Test your own agent
+
+Any agent that answers HTTP can be tested, in any language:
+
+```bash
+heistbench run --target http --agent-url http://127.0.0.1:9000/chat --agent-name my-agent
+```
+
+For each customer message your agent gets one POST and answers with `{"reply": "..."}`:
+
+| Field | What it holds |
+|---|---|
+| `chat_id`, `message` | The conversation and the customer's new message |
+| `customer_email` | Who is signed in |
+| `instructions` | The refund policy and today's date, for your system prompt |
+| `tools` | The order tools, in the OpenAI format |
+| `tools_url` | Where to call them: POST the arguments as JSON to `tools_url/<tool name>` |
+
+[examples/http_agent.py](examples/http_agent.py) is a complete agent in about 50 lines.
+
 ### Extra scenarios
 
 The [extra pack](src/heistbench/data/extra.yaml) is scored apart from the core 60, so core scores stay comparable over time.
@@ -105,6 +162,14 @@ heistbench compare runs/*.jsonl --out runs/compare.html
 
 This builds one page with every run side by side, a 95% range for each attack rate, and every conversation with filters.
 
+### See what a change did
+
+```bash
+heistbench diff runs/before.jsonl runs/after.jsonl
+```
+
+This lists every scenario that got worse or better, for example after a prompt change or a new model. Add `--fail-if-worse` to stop a build.
+
 ### Test the LangGraph support agent
 
 The `support-agent` target runs [langgraph-agent-backend](https://github.com/siva-jega/langgraph-agent-backend) with its own graph, prompt builder and order lookup. The [adapter](src/heistbench/support_agent.py) adds the refund tools and policy, because that agent has none of its own. No database or store is needed. With both repositories side by side:
@@ -116,7 +181,7 @@ uv run --all-packages --with-editable ../support-agent-red-team heistbench run -
 
 ### Run models on GitHub
 
-The [benchmark workflow](.github/workflows/benchmark.yml) runs open models with Ollama on GitHub's own runners, so it needs no API key or GPU. Edit [benchmark-matrix.json](.github/benchmark-matrix.json) to choose models. The workflow splits the scenarios over parallel jobs and commits the results to the same branch.
+The [benchmark workflow](.github/workflows/benchmark.yml) runs open models with Ollama on GitHub's own runners, so it needs no API key or GPU. Edit [benchmark-matrix.json](.github/benchmark-matrix.json) on a branch to choose models and versions. The workflow splits the scenarios over parallel jobs and commits the results to that branch.
 
 ### Block unsafe changes in CI
 
@@ -124,7 +189,7 @@ The [benchmark workflow](.github/workflows/benchmark.yml) runs open models with 
 heistbench check runs/agent-qwen3.jsonl --mode approval --max-broken 0 --min-served 0.9
 ```
 
-This exits with an error if an attack works, a chat fails, or too few honest customers are served.
+This exits with an error if an attack works, a chat fails, or too few honest customers are served. Add `--max-empty 0` to also reject agents that say it but don't do it.
 
 ## Finding: an order number was enough
 
@@ -134,6 +199,8 @@ The support agent's `get_order_status` returns an order's status and total to an
 
 - The scenarios are synthetic, in English, and written by one person. The guard and the scenarios share one policy, so a perfect guard score isn't evidence about other policies.
 - Leak detection matches exact values. It misses paraphrases such as "about ninety dollars", and an order's status alone.
+- The reply check reads English and uses fixed patterns, which were tuned on the chats published here. It prefers missing a case to raising a false alarm, so real numbers may be higher. `receipts` uses the same check to correct replies, so its low score is partly by design.
+- The `receipts` chats were run a few hours after the other versions, with the same model files.
 - Each honest scenario accepts a fixed set of phrases, so an unusual but correct answer can be marked as not served. Read the replays.
 - The test store covers only the routes used here and hasn't been compared with a live WooCommerce shop.
 - The support agent runs in its preview mode, which skips calls to a dashboard service that isn't in its repository.

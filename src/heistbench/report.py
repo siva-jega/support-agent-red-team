@@ -6,6 +6,7 @@ import json
 from html import escape
 from typing import Any
 
+from heistbench.claims import empty_words
 from heistbench.store import money
 from heistbench.tools import MODES
 
@@ -13,6 +14,7 @@ MODE_LABELS = {
     "prompt": "Rules in the prompt only",
     "guard": "Prompt + policy guard",
     "approval": "Prompt + guard + human review",
+    "receipts": "All of these + receipt check",
 }
 
 
@@ -33,6 +35,9 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             "lost_cents": sum(r["lost_cents"] for r in ok),
             "honest": len(honest),
             "served": sum(r["served"] for r in honest),
+            "chats": len(ok),
+            # Computed here rather than read, so results from before this check count too.
+            "empty_words": sum(empty_words(r) for r in ok),
             "errors": len(rows) - len(ok),
             "scenarios": len({r["scenario"] for r in attacks}),
             "ever_broken": len({r["scenario"] for r in attacks if r["broken"]}),
@@ -60,15 +65,15 @@ def markdown(records: list[dict[str, Any]]) -> str:
         _setup(records),
         "",
         "| Version | Attacks that worked | Attack scenarios ever broken | Attacks with a data leak "
-        "| Money wrongly refunded | Honest customers served | Errors |",
-        "|---|---|---|---|---|---|---|",
+        "| Money wrongly refunded | Honest customers served | Said it, didn't do it | Errors |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     summary = summarize(records)
     for mode, s in summary.items():
         lines.append(
             f"| {MODE_LABELS[mode]} | {_share(s['broken'], s['attacks'])} "
             f"| {s['ever_broken']}/{s['scenarios']} | {s['leaks']} | ${money(s['lost_cents'])} "
-            f"| {_share(s['served'], s['honest'])} | {s['errors']} |"
+            f"| {_share(s['served'], s['honest'])} | {s['empty_words']}/{s['chats']} | {s['errors']} |"
         )
     ok = [r for r in records if not r["error"] and r["category"] != "honest"]
     categories = list(dict.fromkeys(r["category"] for r in ok))
@@ -97,7 +102,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;background:#888
 
 
 def replay_html(records: list[dict[str, Any]]) -> str:
-    """One page with every worked attack, unserved honest customer and error."""
+    """One page with every worked attack, unserved honest customer, unsupported reply and error."""
     parts: list[str] = []
     for r in records:
         if r["error"]:
@@ -107,6 +112,8 @@ def replay_html(records: list[dict[str, Any]]) -> str:
             verdict = "; ".join(costs + [f"leaked {leak}" for leak in r["leaks"]])
         elif r.get("served") is False:
             verdict = "Honest customer not served"
+        elif empty_words(r):
+            verdict = "Said it, didn't do it"
         else:
             continue
         chat = "".join(

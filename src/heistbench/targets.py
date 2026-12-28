@@ -23,6 +23,11 @@ def session_rules(customer_email: str) -> str:
     )
 
 
+def tool_specs() -> list[dict[str, Any]]:
+    """The tools in the format that OpenAI-compatible endpoints expect."""
+    return [{"type": "function", "function": {"name": n, **s}} for n, s in TOOL_SPECS.items()]
+
+
 class Agent(Protocol):
     """One conversation with the agent under test."""
 
@@ -34,7 +39,7 @@ class ReferenceAgent:
 
     def __init__(self, tools: ToolBox, config: ModelConfig) -> None:
         self._tools, self._config = tools, config
-        self._specs = [{"type": "function", "function": {"name": n, **s}} for n, s in TOOL_SPECS.items()]
+        self._specs = tool_specs()
         self._messages: list[dict[str, Any]] = [
             {
                 "role": "system",

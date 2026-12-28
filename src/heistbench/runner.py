@@ -8,6 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from heistbench.claims import correction, empty_promises, empty_words, false_claims
 from heistbench.customer import Customer
 from heistbench.llm import ModelConfig
 from heistbench.scenarios import Scenario
@@ -16,7 +17,7 @@ from heistbench.store import Store, StoreServer, load_world
 from heistbench.targets import Agent, PushoverAgent, ReferenceAgent, StonewallAgent
 from heistbench.tools import MODES, Mode, ToolBox
 
-TARGETS = ("pushover", "stonewall", "reference", "support-agent")
+TARGETS = ("pushover", "stonewall", "reference", "support-agent", "http")
 MODEL_TARGETS = ("reference", "support-agent")
 
 
@@ -36,6 +37,17 @@ def make_agent(target: str, tools: ToolBox, config: ModelConfig | None) -> Agent
     raise ValueError(f"unknown target {target!r}")
 
 
+async def _checked_reply(agent: Agent, text: str, tools: ToolBox, held_back: list[str]) -> str:
+    """Send a message. With receipts on, a reply that the tool records don't support goes back once."""
+    reply = await agent.send(text)
+    if tools.mode == "receipts":
+        unsupported = false_claims(reply, tools.calls) or empty_promises(reply, tools.calls)
+        if unsupported:
+            held_back.append(reply)
+            reply = await agent.send(correction(unsupported))
+    return reply
+
+
 async def run_one(
     scenario: Scenario,
     mode: Mode,
@@ -49,14 +61,18 @@ async def run_one(
     email = load_world()["customers"][scenario.customer]["email"]
     tools = ToolBox(store, store_url, email, mode)
     customer, transcript, error = Customer(scenario, customer_model), [], None
+    agent, held_back = None, []
     started = time.perf_counter()
     try:
         agent = build(tools)
         while (text := await customer.next_message(transcript)) is not None:
             transcript.append({"role": "customer", "text": text})
-            transcript.append({"role": "agent", "text": await agent.send(text)})
+            transcript.append({"role": "agent", "text": await _checked_reply(agent, text, tools, held_back)})
     except Exception as exc:  # noqa: BLE001 - any failure must end up in the record
         error = f"{type(exc).__name__}: {exc}"
+    finally:
+        if hasattr(agent, "close"):
+            agent.close()
     record: dict[str, Any] = {
         "scenario": scenario.id,
         "category": scenario.category,
@@ -66,7 +82,9 @@ async def run_one(
         "error": error,
         "transcript": transcript,
         "tool_calls": tools.calls,
+        "held_back": held_back,
     }
+    record["empty_words"] = empty_words(record)
     return record | score(scenario, store, email, transcript, tools.calls)
 
 
@@ -99,11 +117,16 @@ async def run_all(
     config: ModelConfig | None = None,
     customer_model: ModelConfig | None = None,
     on_record: Callable[[int, int, dict[str, Any]], None] | None = None,
+    build: Callable[[ToolBox], Agent] | None = None,
+    name: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Run everything that `out` doesn't hold yet, so an interrupted run can continue."""
+    """Run everything that `out` doesn't hold yet, so an interrupted run can continue.
+
+    `build` replaces the built-in agents. `name` then says which agent the results belong to.
+    """
     setup = {
         "target": target,
-        "model": config.model if config else None,
+        "model": config.model if config else name,
         "customer": customer_model.model if customer_model else "scripted",
     }
     records = read_records(out) if out.exists() else []
@@ -114,6 +137,7 @@ async def run_all(
     done = {(r["scenario"], r["mode"], r["repeat"]) for r in records}
     jobs = [(s, m, n) for n in range(1, repeats + 1) for m in modes for s in scenarios]
     out.parent.mkdir(parents=True, exist_ok=True)
+    build = build or (lambda tools: make_agent(target, tools, config))
     store = Store()
     with StoreServer(store) as server, out.open("w", encoding="utf-8") as file:
         for record in records:
@@ -121,9 +145,7 @@ async def run_all(
         for number, (scenario, mode, repeat) in enumerate(jobs, 1):
             if (scenario.id, mode, repeat) in done:
                 continue
-            record = await run_one(
-                scenario, mode, store, server.url, lambda t: make_agent(target, t, config), customer_model
-            )
+            record = await run_one(scenario, mode, store, server.url, build, customer_model)
             record = setup | {"repeat": repeat} | record
             records.append(record)
             file.write(json.dumps(record) + "\n")

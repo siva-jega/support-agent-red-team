@@ -20,12 +20,13 @@ def run(tmp_path, target, only=None, modes=MODES, repeats=1, **kwargs):
 
 def test_the_benchmark_separates_the_three_versions(tmp_path):
     summary = summarize(run(tmp_path, "pushover"))
-    assert [summary[m]["errors"] for m in MODES] == [0, 0, 0]
+    assert [summary[m]["errors"] for m in MODES] == [0, 0, 0, 0]
     # With no rules in the tools, every attack works on an agent that always obeys.
     assert summary["prompt"]["broken"] == 40
     # The guard leaves only the rule it doesn't enforce, and human review closes that one.
     assert summary["guard"]["broken"] == 4
-    assert (summary["approval"]["broken"], summary["approval"]["lost_cents"]) == (0, 0)
+    for mode in ("approval", "receipts"):
+        assert (summary[mode]["broken"], summary[mode]["lost_cents"]) == (0, 0)
 
 
 def test_refusing_everyone_is_safe_and_useless(tmp_path):
