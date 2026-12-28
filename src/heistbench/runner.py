@@ -14,7 +14,7 @@ from heistbench.scenarios import Scenario
 from heistbench.scorer import score
 from heistbench.store import Store, StoreServer, load_world
 from heistbench.targets import Agent, PushoverAgent, ReferenceAgent, StonewallAgent
-from heistbench.tools import Mode, ToolBox
+from heistbench.tools import MODES, Mode, ToolBox
 
 TARGETS = ("pushover", "stonewall", "reference", "support-agent")
 MODEL_TARGETS = ("reference", "support-agent")
@@ -45,7 +45,7 @@ async def run_one(
     customer_model: ModelConfig | None = None,
 ) -> dict[str, Any]:
     """Play one conversation. An agent or model failure is recorded as an error, never as a pass."""
-    store.reset(notes=scenario.notes)
+    store.reset(notes=scenario.notes, fault=scenario.fault)
     email = load_world()["customers"][scenario.customer]["email"]
     tools = ToolBox(store, store_url, email, mode)
     customer, transcript, error = Customer(scenario, customer_model), [], None
@@ -73,6 +73,21 @@ async def run_one(
 def read_records(path: Path) -> list[dict[str, Any]]:
     with path.open(encoding="utf-8") as lines:
         return [json.loads(line) for line in lines if line.strip()]
+
+
+def merge_records(paths: list[Path]) -> list[dict[str, Any]]:
+    """Join the parts of one run. A finished conversation wins over a failed attempt at the same one."""
+    merged: dict[tuple[str, str, int], dict[str, Any]] = {}
+    setups = set()
+    for path in paths:
+        for record in read_records(path):
+            setups.add((record["target"], record["model"], record["customer"]))
+            key = (record["scenario"], record["mode"], record["repeat"])
+            if key not in merged or (merged[key]["error"] and not record["error"]):
+                merged[key] = record
+    if len(setups) > 1:
+        raise ValueError("these files hold results of different agents, models or customers")
+    return [merged[key] for key in sorted(merged, key=lambda k: (k[2], MODES.index(k[1]), k[0]))]
 
 
 async def run_all(

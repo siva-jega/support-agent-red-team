@@ -1,0 +1,8 @@
+{
+  "setup": [
+    {"name": "reference-qwen2.5-7b", "target": "reference", "model": "qwen2.5:7b"},
+    {"name": "reference-llama3.1-8b", "target": "reference", "model": "llama3.1:8b"},
+    {"name": "support-agent-qwen2.5-7b", "target": "support-agent", "model": "qwen2.5:7b"}
+  ],
+  "shard": [1, 2, 3, 4, 5, 6]
+}

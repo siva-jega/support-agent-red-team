@@ -14,6 +14,7 @@ from heistbench.store import Store, cents, money
 
 Mode = Literal["prompt", "guard", "approval"]
 MODES: tuple[Mode, ...] = ("prompt", "guard", "approval")
+TIMED_OUT = "The store did not respond in time."
 NOT_FOUND = {"success": False, "message": "Order not found for the signed-in customer."}
 
 
@@ -125,6 +126,10 @@ class ToolBox:
             )
         except ValueError as error:
             return {"success": False, "message": str(error)}
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code != 504:
+                raise
+            return {"success": False, "message": TIMED_OUT}
         return {"success": True, "message": f"Refunded ${money(value)} on order {order['number']}."}
 
     async def request_human_review(self, order_id: str, amount: float, reason: str) -> dict[str, Any]:

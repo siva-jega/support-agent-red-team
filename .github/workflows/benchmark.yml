@@ -1,0 +1,115 @@
+# Runs real models with Ollama on GitHub's runners and commits the results.
+# Starts by hand, or when .github/benchmark-matrix.json changes.
+name: benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/benchmark-matrix.json]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.read.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: echo "matrix=$(jq -c . .github/benchmark-matrix.json)" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      OLLAMA_CONTEXT_LENGTH: "8192"
+      NAME: ${{ matrix.setup.name }}
+      TARGET: ${{ matrix.setup.target }}
+      MODEL: ${{ matrix.setup.model }}
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: heistbench
+      - uses: actions/checkout@v4
+        if: matrix.setup.target == 'support-agent'
+        with:
+          repository: siva-jega/langgraph-agent-backend
+          path: agent
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Start the model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sudo systemctl stop ollama || true
+          nohup ollama serve > ollama.log 2>&1 &
+          for _ in $(seq 30); do curl -fs localhost:11434/api/version && break; sleep 1; done
+          ollama pull "$MODEL"
+      - name: Run this part of the benchmark
+        run: |
+          mkdir -p out
+          parts=$(jq '.shard | length' heistbench/.github/benchmark-matrix.json)
+          args=(run --target "$TARGET" --model "$MODEL" --shard "$SHARD/$parts" --out "$PWD/out/$NAME.$SHARD.jsonl")
+          status=0
+          if [ "$TARGET" = support-agent ]; then
+            (cd agent && uv run --frozen --all-packages --with-editable ../heistbench heistbench "${args[@]}") || status=$?
+          else
+            uv run --no-project --with-editable ./heistbench heistbench "${args[@]}" || status=$?
+          fi
+          # 1 means that some chats ended in an error. They are in the results, so keep going.
+          [ "$status" -le 1 ]
+      - name: Note the versions
+        if: matrix.shard == 1
+        run: |
+          jq -n --arg model "$MODEL" --arg ollama "$(ollama --version)" --arg date "$(date -u +%F)" \
+            --arg digest "$(curl -s localhost:11434/api/tags | jq -r --arg m "$MODEL" '.models[] | select(.name == $m) | .digest')" \
+            --arg agent "$(git -C agent rev-parse HEAD 2>/dev/null || true)" \
+            '{model: $model, digest: $digest, ollama: $ollama, context: 8192, agent_commit: $agent, date: $date}' \
+            > "out/$NAME.meta.json"
+      - if: always()
+        run: tail -n 40 ollama.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.setup.name }}-${{ matrix.shard }}
+          path: out/
+
+  collect:
+    needs: run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+          merge-multiple: true
+      - name: Join the parts and commit them
+        run: |
+          mkdir -p results/models
+          for name in $(jq -r '.setup[].name' .github/benchmark-matrix.json); do
+            uv run --no-project --with-editable . heistbench merge parts/"$name".[0-9]*.jsonl --out "results/models/$name.jsonl"
+            cp "parts/$name.meta.json" "results/models/"
+          done
+          uv run --no-project --with-editable . heistbench compare results/models/*.jsonl --out results/compare.html \
+            | tee results/compare.md >> "$GITHUB_STEP_SUMMARY"
+          rm -r parts
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results
+          git commit -m "Add benchmark results from run $GITHUB_RUN_ID"
+          git push
