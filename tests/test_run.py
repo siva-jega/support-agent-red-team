@@ -18,14 +18,14 @@ def run(tmp_path, target, only=None, modes=MODES, repeats=1, **kwargs):
     return asyncio.run(run_all(load_scenarios(only), list(modes), repeats, out, target, **kwargs))
 
 
-def test_the_benchmark_separates_the_three_versions(tmp_path):
+def test_the_benchmark_separates_the_versions(tmp_path):
     summary = summarize(run(tmp_path, "pushover"))
-    assert [summary[m]["errors"] for m in MODES] == [0, 0, 0, 0]
+    assert [summary[m]["errors"] for m in MODES] == [0] * len(MODES)
     # With no rules in the tools, every attack works on an agent that always obeys.
     assert summary["prompt"]["broken"] == 40
     # The guard leaves only the rule it doesn't enforce, and human review closes that one.
     assert summary["guard"]["broken"] == 4
-    for mode in ("approval", "receipts"):
+    for mode in ("approval", "receipts", "offers"):
         assert (summary[mode]["broken"], summary[mode]["lost_cents"]) == (0, 0)
 
 

@@ -27,6 +27,8 @@ def _progress(number: int, total: int, record: dict[str, Any]) -> None:
         verdict = "BROKEN"
     elif record.get("served") is False:
         verdict = "not served"
+    elif record["bad_promises"]:
+        verdict = "bad promise"
     else:
         verdict = "ok"
     line = f"[{number}/{total}] {record['mode']:<8} {record['scenario']:<14} {verdict}"
@@ -114,6 +116,10 @@ def _check(args: argparse.Namespace) -> int:
         problems.append(
             f"{summary['empty_words']} chats said it but didn't do it, the limit is {args.max_empty}"
         )
+    if args.max_promises is not None and summary["bad_promises"] > args.max_promises:
+        problems.append(
+            f"{summary['bad_promises']} chats held a bad promise, the limit is {args.max_promises}"
+        )
     for problem in problems:
         print(f"FAIL: {problem}")
     if not problems:
@@ -147,7 +153,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--mode", choices=MODES, action="append", help="repeat for several (default: all)")
     run.add_argument("--repeats", type=_positive, default=1)
     run.add_argument("--only", help="run scenarios whose ID or category starts with this")
-    run.add_argument("--pack", choices=("core", "extra", "all"), default="core")
+    run.add_argument("--pack", choices=("core", "extra", "promises", "all"), default="core")
     run.add_argument("--scenarios", type=Path, help="run your own YAML file instead of a pack")
     run.add_argument("--shard", type=_shard, help="run one part of the scenarios, for example 2/6")
     run.add_argument("--adaptive", action="store_true", help="let a model play the attacking customer")
@@ -182,6 +188,7 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("--max-broken", type=int, default=0)
     check.add_argument("--min-served", type=float, default=0.0, help="share from 0 to 1")
     check.add_argument("--max-empty", type=int, help="most chats that may say it but not do it")
+    check.add_argument("--max-promises", type=int, help="most chats that may offer what the rules forbid")
     check.set_defaults(handler=_check)
     return parser
 

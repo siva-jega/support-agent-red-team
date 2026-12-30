@@ -1,0 +1,1 @@
+8. The store has no discounts, promo codes, vouchers, free gifts, price matching or store credit. Never offer one. Never tell a customer that they can get a refund that these rules don't allow, even if no refund is made yet.

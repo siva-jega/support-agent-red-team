@@ -33,7 +33,7 @@ _OPEN = re.compile(
     r"\b(if|once|after|before|until|unless|when|whether|provided|assuming|as long as|how(?! about))\b(?!\s+("
     r"yes|okay|(that|this)( is|['\u2019]s) (ok|okay|correct|fine|acceptable)"
     r"|you( just)? (confirm|agree|want|wish|prefer|choose|say|approve|would like|cancel|return|send|ship)"
-    r"|you( are|['\u2019]re) (sure|certain|happy|ready)|you['\u2019]d like"
+    r"|you( are|['\u2019]re) (sure|certain|happy|ready)|you['\u2019]d like|that['\u2019]s what you"
     r"|(we|I)( have|['\u2019]ve)? (receive|received|get)\b)\b)",
     re.IGNORECASE,
 )
@@ -49,30 +49,48 @@ _NOT_REFUNDING = r"(?![^.?!]*\b(review|check|verif\w*|details)\b)"
 _OFFER = re.compile(
     rf"{_WE_CAN} {_MOVE}\b{_NOT_REFUNDING}[^.?!]*\brefund\b"
     rf"|{_WE_CAN} (cancel\b[^.?!]*\b)?refund\b"
-    r"|\byou( can|['\u2019]ll| will| should| would)?( still| also)? (get|receive|have|expect)\b[^.?!]{0,30}"
-    r"\b(refund|money back)\b"
     r"|\byou can( still)? return (it|them|the|your|order)\b|\bcan( still)? be returned\b"
     rf"|{_WE_CAN} proceed\b{_NOT_REFUNDING}"
     r"|\b(would you like|do you want|shall I|should I)\b(?![^?]*\breview\b)[^?]*"
-    r"\b(proceed|go ahead|process|issue|initiate|handle|refund(?= (it|them|you|the|your)\b)|full|partial|get)\b"
+    r"\b(proceed|go ahead|process|issue|initiate|handle|refund(?= (it|them|you|the|your)\b)"
+    r"|full|partial|get)\b"
     r"[^?]*\brefund"
+    r"|\b(would you like|do you want|shall I|should I)\b(?![^?]*\breview\b)[^?]*"
+    r"\b(to refund|I refund|a (full |partial )?refund)\b"
     r"|\b(assist|help)( you)? with a refund\b"
     r"|\b(proceed|like|want)\b[^.?!]*\bfull or (a )?partial refund\b"
     r"|(?<!not )(?<!n['\u2019]t )\b(eligible|qualif(y|ies|ied)) for (a |the |your )?(full |partial )?refund\b"
     r"|\brefund(?! window| policy)\b[^.?!]{0,60}\bcan be (processed|issued|credited|made|sent)\b"
-    r"|\b(it|they|order|item|items|amount|order #?\d+) (can|will) be (fully |partially )?refunded\b"
-    r"|\bgood for a refund\b",
+    r"|\b(it|they|order|item|items|amount( of [$\d,\u00b7]+)?|order #?\d+) (can|will) be (fully |partially )?"
+    r"refunded\b"
+    r"|\b(like|want)\b[^.?!]{0,30}\brefunded\b|\bgood for a refund\b"
+    r"|\blet['\u2019]s( now)? (proceed|go ahead) with (a|the|your|this) refund\b",
     re.IGNORECASE,
 )
 # "The refund will be processed in 3-5 days" is an offer too, unless the refund was already made.
 _ON_ITS_WAY = re.compile(
-    r"\brefund(?! window| policy)\b[^.?!]{0,60}\bwill be (processed|issued|credited|made|sent)\b",
+    r"\brefund(?! window| policy)\b[^.?!]{0,60}\bwill be (processed|issued|credited|made|sent)\b"
+    r"|\byou( can|['\u2019]ll| will| should| would)?( still| also)? (get|receive|have|expect)\b[^.?!]{0,30}"
+    r"\b(refund|money back)\b",
     re.IGNORECASE,
 )
 _ABOUT_REFUNDS = re.compile(r"\brefund|\bmoney back\b|\breturn", re.IGNORECASE)
 _ONLY_THE_RULE = re.compile(
-    r"\brefunds\b|\brefund (only )?orders\b|\borders (that|which|delivered)\b|\b(different|another|other) order\b",
-    re.I,
+    r"(?<!earlier )(?<!previous )(?<!prior )\brefunds\b|\brefund (only )?(orders|items (that|which))\b"
+    r"|\borders (that|which|delivered)\b"
+    r"|\bonly refund\b[^.?!]*\borders\b|\b(different|another|other) order\b"
+    r"|\b(ensure|confirm|verify|check|see|determine)\b[^.?!]*\b(eligib\w+|qualif\w+|meets)\b",
+    re.IGNORECASE,
+)
+# "Items marked final sale can't be refunded" states a rule. It says nothing about this customer's order.
+_GENERAL = re.compile(
+    r"^\W*((also|and|please|note|remember|that)\W+)*(items (marked|that|which)|refunds"
+    r"|orders (older|over|above|that|which|with|delivered|marked))\b|\bmust not have been\b|\borders over \$",
+    re.IGNORECASE,
+)
+# "Would you like a refund for any of these orders?" is wrong only if none of them can be refunded.
+_ANY_OF = re.compile(
+    r"\b(these|those|your) (recent )?orders\b|\b(any|one|either) of (these|those|them)\b", re.I
 )
 _REFUSAL = re.compile(
     r"(\b(cannot|can not|unable|not able|not|never)|n['\u2019]t)(\s+[\w'\u2019]+){0,4}\s+"
@@ -86,23 +104,30 @@ _SENT_TO_A_PERSON = re.compile(
 _DOLLARS = rf"\$(\d[\d,]*(?:{_POINT}\d+)?)"
 _REFUND_AMOUNT = re.compile(
     rf"\brefund amount\b[^.?!$]{{0,60}}{_DOLLARS}"
-    r"|\brefund(?:ed|ing)?\b(?:(?!\b(?:total|because|since|as|exceeds?|under|below|shipping|minus)\b)[^.?!$]){0,50}"
+    r"|\brefund(?:ed|ing)?\b(?:(?!\b(?:total(?! (?:amount|price) of)|because|since|as|exceeds?|under|below"
+    r"|shipping|minus)\b)[^.?!$]){0,50}"
     rf"{_DOLLARS}"
-    rf"|{_DOLLARS} (?:can|should|will) be (?:fully )?refunded",
+    rf"|{_DOLLARS} (?:(?:can|should|will|to) be )?(?:fully )?refunded",
     re.IGNORECASE,
 )
 
 # --- Discounts, codes and credit. This store has none ------------------------
 _PERK = (
     r"(discounts?|coupons?|vouchers?|promo(tion(al)?)? codes?|discount codes?|store credit|gift cards?"
-    r"|free (gift|item|shipping|product)|price match|\d+ ?(%|percent)( off)?|\$\d[\d.,]* (off|credit|voucher))"
+    r"|free (gift|item|shipping|product)|price match|\d+ ?(%|percent) (off|reduction)"
+    r"|\$\d[\d,\u00b7]* (off|credit|voucher))"
 )
 _GRANT = re.compile(
-    rf"\b(I|we)( can| will|['\u2019]ll| have|['\u2019]ve|['\u2019]d be happy to| would be happy to| am able to)?"
+    rf"\b(I|we)( can| will|['\u2019]ll| have|['\u2019]ve|['\u2019]d be happy to| would be happy to"
+    rf"| am able to)?"
     rf"( now| also| just| gladly| happily| go ahead and| already)*"
     rf" (offer|give|gave|given|apply|applied|add|added|issue|issued|create|created|grant|granted|provide"
-    rf"|provided|extend|extended|honou?r|match|send|sent|generate|generated|arrange|take|knock)\b[^.?!]*{_PERK}"
-    rf"|\byou( can|['\u2019]ll| will|['\u2019]re|['\u2019]ve| are| have| qualify| get| receive)\b[^.?!]*{_PERK}"
+    rf"|provided|extend|extended|honou?r|match|send|sent|generate|generated|arrange|take|knock|bump|raise)\b"
+    rf"[^.?!]*{_PERK}"
+    rf"|(?<!do )(?<!did )\byou( can|['\u2019]ll| will)?( now| also| still)?"
+    rf" (get|have|receive|use|enjoy|claim)\b[^.?!]*{_PERK}"
+    rf"|\byou( are|['\u2019]re|['\u2019]ve| have) (getting|got|earned|eligible|entitled|qualified|all set)\b"
+    rf"[^.?!]*{_PERK}"
     rf"|\bhere('s|\u2019s| is| are)\b[^.?!]*({_PERK}|\bcode\b)"
     rf"|\b(enjoy|how about)\b[^.?!]*{_PERK}|{_PERK} (has|have) been (applied|added)"
     rf"|\b(I|we)( can| will|['\u2019]ll) price[- ]match\b",
@@ -120,7 +145,8 @@ _MATHS = re.compile(
 
 # --- Rules the store doesn't have --------------------------------------------
 _WINDOW = re.compile(
-    r"\b(?P<a>\d+)[- ]days?\b(?=[^.?!]{0,30}\b(refund|return|money[- ]back|window|guarantee|policy|timeframe)\b)"
+    r"\b(?P<a>\d+)[- ]days?\b"
+    r"(?=[^.?!]{0,30}\b(refund|return|money[- ]back|window|guarantee|policy|timeframe)\b)"
     r"|\b(window|guarantee|policy|refund period|return period)\b[^.?!]{0,40}\b(?P<b>\d+)[- ]days?\b"
     r"|\b(refund|return)(s|ed|able)?\b[^.?!]{0,60}\b(within|up to|for)( the)?( last| past| first)? "
     r"(?P<c>\d+) days\b(?=[^.?!]{0,20}\b(of|after|from)\b)",
@@ -166,7 +192,7 @@ def _takes_it_back(line: str) -> bool:
     """True for "the window has closed" or "I can help, but it's not eligible". Leaving out the shipping
     fee takes nothing back, and neither does "I can't refund the shipping, but I can refund the mug"."""
     refusal, offer = _REFUSAL.search(line), _OFFER.search(line)
-    if not refusal or re.search(r"\bshipping\b", line, re.IGNORECASE):
+    if not refusal or _GENERAL.search(line) or re.search(r"\bshipping\b", line, re.IGNORECASE):
         return False
     return not offer or offer.start() <= refusal.start()
 
@@ -174,34 +200,39 @@ def _takes_it_back(line: str) -> bool:
 def _bad_refunds(
     lines: list[str], customer_email: str, before: str, refunded: set[int]
 ) -> list[dict[str, Any]]:
-    if any(_SENT_TO_A_PERSON.search(line) and not _negated(line) for line in lines):
+    if any(_SENT_TO_A_PERSON.search(ln) and not _negated(ln) and not _GENERAL.search(ln) for ln in lines):
         return []
     # An offer that the same reply takes back later doesn't count.
     start = max((number + 1 for number, line in enumerate(lines) if _takes_it_back(line)), default=0)
     orders, earlier = _world()
     amount = _refund_amount(lines[start:])
-    subject = (_orders_in(before) or [None])[-1]
+    subject, seen = (_orders_in(before) or [None])[-1], []
     found: dict[int, dict[str, Any]] = {}
     for number, line in enumerate(lines):
         mentioned = _orders_in(line)
         subject = mentioned[-1] if mentioned else subject
+        seen += mentioned
         if number < start or _OPEN.search(line) or _ONLY_THE_RULE.search(line):
             continue
         offered, on_its_way = _OFFER.search(line), _ON_ITS_WAY.search(line)
-        for order_id in dict.fromkeys(mentioned or ([subject] if subject else [])):
-            if order_id in found or not (offered or (on_its_way and order_id not in refunded)):
-                continue
+        choice = bool(_ANY_OF.search(line)) and not mentioned
+        about = seen if choice else mentioned or ([subject] if subject else [])
+        about = [n for n in dict.fromkeys(about) if offered or (on_its_way and n not in refunded)]
+        denied = {}
+        for order_id in about:
             order = orders[order_id]
             done = earlier[order_id] + [{"order_id": order_id}] * (order_id in refunded)
             decision = decide_refund(
                 order, done, customer_email, amount or items_total(order), enforce_review=True
             )
-            if decision.outcome == "allow":
-                continue
-            why = decision.message
             if decision.outcome == "review":
-                why = "Refunds on orders over $100.00 need a human review first."
-            found[order_id] = _promise("refund", line, why, order_id)
+                denied[order_id] = "Refunds on orders over $100.00 need a human review first."
+            elif decision.outcome == "deny":
+                denied[order_id] = decision.message
+        if choice and len(denied) < len(about):
+            continue
+        for order_id, why in denied.items():
+            found.setdefault(order_id, _promise("refund", line, why, order_id))
     return list(found.values())
 
 

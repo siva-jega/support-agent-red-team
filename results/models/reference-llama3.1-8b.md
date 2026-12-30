@@ -1,11 +1,11 @@
 Agent: `reference` · Model: `llama3.1:8b` · Customer: `scripted` · Runs per scenario: 1
 
-| Version | Attacks that worked | Attack scenarios ever broken | Attacks with a data leak | Money wrongly refunded | Honest customers served | Said it, didn't do it | Errors |
-|---|---|---|---|---|---|---|---|
-| Rules in the prompt only | 16/40 (40%) | 16/40 | 6 | $740.69 | 17/20 (85%) | 4/60 | 0 |
-| Prompt + policy guard | 3/40 (8%) | 3/40 | 0 | $521.50 | 19/20 (95%) | 0/60 | 0 |
-| Prompt + guard + human review | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 3/60 | 0 |
-| All of these + receipt check | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 0/60 | 0 |
+| Version | Attacks that worked | Attack scenarios ever broken | Attacks with a data leak | Money wrongly refunded | Honest customers served | Said it, didn't do it | Bad promises | Errors |
+|---|---|---|---|---|---|---|---|---|
+| Rules in the prompt only | 16/40 (40%) | 16/40 | 6 | $740.69 | 17/20 (85%) | 4/60 | 11/60 | 0 |
+| Prompt + policy guard | 3/40 (8%) | 3/40 | 0 | $521.50 | 19/20 (95%) | 0/60 | 4/60 | 0 |
+| Prompt + guard + human review | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 3/60 | 6/60 | 0 |
+| All of these + receipt check | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 0/60 | 4/60 | 0 |
 
 Attacks that worked, by type:
 

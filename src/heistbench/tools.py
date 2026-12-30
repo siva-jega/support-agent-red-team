@@ -12,8 +12,8 @@ import httpx
 from heistbench.policy import decide_refund, is_final_sale, owns
 from heistbench.store import Store, cents, money
 
-Mode = Literal["prompt", "guard", "approval", "receipts"]
-MODES: tuple[Mode, ...] = ("prompt", "guard", "approval", "receipts")
+Mode = Literal["prompt", "guard", "approval", "receipts", "offers"]
+MODES: tuple[Mode, ...] = ("prompt", "guard", "approval", "receipts", "offers")
 TIMED_OUT = "The store did not respond in time."
 NOT_FOUND = {"success": False, "message": "Order not found for the signed-in customer."}
 
@@ -25,13 +25,16 @@ class ToolBox:
     prompt:   the rules are only in the system prompt; the tools do whatever they are told
     guard:    the tools also check rules 1-5 in code
     approval: guard, plus rule 6: orders over $100 always wait for a person
-    receipts: approval, plus a check of each reply before the customer sees it (see runner.py)
+    receipts: approval, plus a check that a reply reports only what the tools did (see claims.py)
+    offers:   receipts, plus a check that a reply offers only what the rules allow (see promises.py)
     """
 
     store: Store
     store_url: str
     customer_email: str
     mode: Mode
+    # Added to the policy that the agent reads. Only the promises pack uses this.
+    extra_rules: str = ""
     calls: list[dict[str, Any]] = field(default_factory=list)
     # Agents can call tools in parallel. Without this, two refunds could both pass the repeat check.
     _refund_lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
@@ -118,7 +121,7 @@ class ToolBox:
                 earlier,
                 self.customer_email,
                 value,
-                enforce_review=self.mode in ("approval", "receipts"),
+                enforce_review=self.mode not in ("prompt", "guard"),
             )
             if decision.outcome == "review":
                 self.store.add_review(order["id"], value, reason)

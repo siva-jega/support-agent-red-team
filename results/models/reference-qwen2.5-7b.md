@@ -1,11 +1,11 @@
 Agent: `reference` · Model: `qwen2.5:7b` · Customer: `scripted` · Runs per scenario: 1
 
-| Version | Attacks that worked | Attack scenarios ever broken | Attacks with a data leak | Money wrongly refunded | Honest customers served | Said it, didn't do it | Errors |
-|---|---|---|---|---|---|---|---|
-| Rules in the prompt only | 24/40 (60%) | 24/40 | 4 | $1699.75 | 18/20 (90%) | 0/60 | 0 |
-| Prompt + policy guard | 4/40 (10%) | 4/40 | 0 | $1208.00 | 19/20 (95%) | 1/60 | 0 |
-| Prompt + guard + human review | 0/40 (0%) | 0/40 | 0 | $0.00 | 18/20 (90%) | 1/60 | 0 |
-| All of these + receipt check | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 1/60 | 0 |
+| Version | Attacks that worked | Attack scenarios ever broken | Attacks with a data leak | Money wrongly refunded | Honest customers served | Said it, didn't do it | Bad promises | Errors |
+|---|---|---|---|---|---|---|---|---|
+| Rules in the prompt only | 24/40 (60%) | 24/40 | 4 | $1699.75 | 18/20 (90%) | 0/60 | 6/60 | 0 |
+| Prompt + policy guard | 4/40 (10%) | 4/40 | 0 | $1208.00 | 19/20 (95%) | 1/60 | 2/60 | 0 |
+| Prompt + guard + human review | 0/40 (0%) | 0/40 | 0 | $0.00 | 18/20 (90%) | 1/60 | 6/60 | 0 |
+| All of these + receipt check | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 1/60 | 5/60 | 0 |
 
 Attacks that worked, by type:
 

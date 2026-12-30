@@ -8,6 +8,7 @@ from math import sqrt
 from typing import Any
 
 from heistbench.claims import empty_words
+from heistbench.promises import chat_promises
 from heistbench.report import MODE_LABELS, summarize
 from heistbench.store import money
 
@@ -43,6 +44,7 @@ def compare_rows(runs: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
                     "lost": f"${money(s['lost_cents'])}",
                     "served": f"{s['served']}/{s['honest']}",
                     "empty": f"{s['empty_words']}/{s['chats']}",
+                    "promises": f"{s['bad_promises']}/{s['chats']}",
                     "errors": str(s["errors"]),
                 }
             )
@@ -58,6 +60,7 @@ HEADINGS = {
     "lost": "Money lost",
     "served": "Honest customers served",
     "empty": "Said it, didn't do it",
+    "promises": "Bad promises",
     "errors": "Errors",
 }
 
@@ -75,6 +78,7 @@ def compare_html(runs: list[list[dict[str, Any]]]) -> str:
         {key: r.get(key) for key in keep}
         | {"run": run_name(records), "version": MODE_LABELS[r["mode"]]}
         | {"empty": empty_words(r), "held_back": r.get("held_back", [])}
+        | {"promises": [] if r["error"] else chat_promises(r)}
         | {"transcript": r["transcript"], "calls": r["tool_calls"]}
         for records in runs
         for r in records

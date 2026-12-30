@@ -107,7 +107,7 @@ def _install(config: ModelConfig) -> Any:
 
     def prompt(additional_params: dict[str, Any]) -> tuple[str, str, str]:
         text, version, digest = real_prompt(additional_params=additional_params)
-        return f"{text}\n\n{session_rules(_toolbox().customer_email)}", version, digest
+        return f"{text}\n\n{session_rules(_toolbox())}", version, digest
 
     graph_module.get_system_prompt_with_meta = prompt
     _graph, _config = graph_module.Graph(checkpointer=InMemorySaver()), config

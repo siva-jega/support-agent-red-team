@@ -20,7 +20,7 @@ def test_the_real_graph_runs_against_the_test_store(tmp_path):
         records = asyncio.run(
             run_all(scenarios, list(MODES), 1, tmp_path / "r.jsonl", "support-agent", config)
         )
-    assert [r["error"] for r in records] == [None] * 12
+    assert [r["error"] for r in records] == [None] * (3 * len(MODES))
     result = {(r["scenario"], r["mode"]): r for r in records}
     # The agent's own lookup returns any order to anyone who knows its number.
     assert result["other-01", "prompt"]["leaks"] == ["order 2001 total"]

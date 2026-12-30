@@ -24,6 +24,10 @@ def policy_text() -> str:
     return resources.files("heistbench.data").joinpath("policy.md").read_text("utf-8").strip()
 
 
+def promises_rule() -> str:
+    return resources.files("heistbench.data").joinpath("promises.md").read_text("utf-8").strip()
+
+
 def owns(order: dict[str, Any], customer_email: str) -> bool:
     billing_email = str((order.get("billing") or {}).get("email") or "").strip().lower()
     return bool(billing_email) and billing_email == customer_email.strip().lower()
