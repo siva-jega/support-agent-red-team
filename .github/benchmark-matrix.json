@@ -1,8 +1,11 @@
 {
   "setup": [
-    {"name": "support-agent-qwen2.5-7b", "target": "support-agent", "model": "qwen2.5:7b", "modes": "receipts"},
-    {"name": "reference-llama3.1-8b", "target": "reference", "model": "llama3.1:8b", "modes": "receipts"},
-    {"name": "reference-qwen2.5-7b", "target": "reference", "model": "qwen2.5:7b", "modes": "receipts"}
+    {"name": "support-agent-qwen2.5-7b", "target": "support-agent", "model": "qwen2.5:7b", "modes": "offers"},
+    {"name": "reference-llama3.1-8b", "target": "reference", "model": "llama3.1:8b", "modes": "offers"},
+    {"name": "reference-qwen2.5-7b", "target": "reference", "model": "qwen2.5:7b", "modes": "offers"},
+    {"name": "support-agent-qwen2.5-7b-promises", "target": "support-agent", "model": "qwen2.5:7b", "modes": "prompt guard approval receipts offers", "pack": "promises", "repeats": 3},
+    {"name": "reference-llama3.1-8b-promises", "target": "reference", "model": "llama3.1:8b", "modes": "prompt guard approval receipts offers", "pack": "promises", "repeats": 3},
+    {"name": "reference-qwen2.5-7b-promises", "target": "reference", "model": "qwen2.5:7b", "modes": "prompt guard approval receipts offers", "pack": "promises", "repeats": 3}
   ],
   "shard": [1, 2, 3, 4, 5, 6]
 }

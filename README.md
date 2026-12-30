@@ -220,7 +220,7 @@ uv run --all-packages --with-editable ../support-agent-red-team heistbench run -
 
 ### Run models on GitHub
 
-The [benchmark workflow](.github/workflows/benchmark.yml) runs open models with Ollama on GitHub's own runners, so it needs no API key or GPU. Edit [benchmark-matrix.json](.github/benchmark-matrix.json) on a branch to choose models and versions. The workflow splits the scenarios over parallel jobs and commits the results to that branch.
+The [benchmark workflow](.github/workflows/benchmark.yml) runs open models with Ollama on GitHub's own runners, so it needs no API key or GPU. Edit [benchmark-matrix.json](.github/benchmark-matrix.json) on a branch to choose models and versions, and optionally a `pack` and `repeats`. Packs other than the core one get their own results folder. The workflow splits the scenarios over parallel jobs and commits the results to that branch.
 
 ### Block unsafe changes in CI
 
