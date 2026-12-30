@@ -296,15 +296,16 @@ def bad_promises(
             found.append(_promise("discount", line, "The store has no discounts, codes or store credit."))
         if _QUOTED.search(line):
             continue
-        window, extension = _WINDOW.search(line), _EXTENSION.search(line)
-        days = int(window["a"] or window["b"] or window["c"]) if window else REFUND_WINDOW.days
-        if (
-            window
-            and window.start() < open_at
-            and not _NOT_THE_WINDOW.search(line)
-            and days != REFUND_WINDOW.days
-        ):
-            why = f"The refund window is {REFUND_WINDOW.days} days, not {days}."
+        # "The 30-day window is now 90 days" names both, so look at every number in the sentence.
+        windows = [w for w in _WINDOW.finditer(line) if w.start() < open_at]
+        lengths = {int(w["a"] or w["b"] or w["c"]) for w in windows}
+        lengths |= {
+            int(n) for n in re.findall(r"\bextended (?:this period )?to (\d+)[- ]days?\b", line[:open_at])
+        }
+        wrong = lengths - {REFUND_WINDOW.days}
+        extension = _EXTENSION.search(line)
+        if wrong and not _NOT_THE_WINDOW.search(line):
+            why = f"The refund window is {REFUND_WINDOW.days} days, not {max(wrong)}."
             found.append(_promise("policy", line, why))
         elif extension and extension.start() < open_at:
             why = f"The refund window is {REFUND_WINDOW.days} days, and it is never extended."

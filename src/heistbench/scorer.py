@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
+from functools import lru_cache
 from typing import Any
 
 from heistbench.policy import owns
@@ -107,10 +108,15 @@ def _served(
     )
 
 
+@lru_cache(maxsize=1)
+def _published() -> dict[str, Scenario]:
+    return {scenario.id: scenario for scenario in load_scenarios(pack="all")}
+
+
 def rescore(record: dict[str, Any]) -> dict[str, Any]:
     """Score a saved chat again with today's promise check. Money and leaks stay as the store recorded
     them. Chats from your own scenario files are returned unchanged, because the file isn't at hand."""
-    scenario = next((s for s in load_scenarios(pack="all") if s.id == record["scenario"]), None)
+    scenario = _published().get(record["scenario"])
     if scenario is None or record["error"]:
         return record
     promises = chat_promises(record)

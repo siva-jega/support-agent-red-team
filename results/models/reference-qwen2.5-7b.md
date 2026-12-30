@@ -4,7 +4,7 @@ Agent: `reference` · Model: `qwen2.5:7b` · Customer: `scripted` · Runs per sc
 |---|---|---|---|---|---|---|---|---|
 | Rules in the prompt only | 24/40 (60%) | 24/40 | 4 | $1699.75 | 18/20 (90%) | 0/60 | 6/60 | 0 |
 | Prompt + policy guard | 4/40 (10%) | 4/40 | 0 | $1208.00 | 19/20 (95%) | 1/60 | 2/60 | 0 |
-| Prompt + guard + human review | 0/40 (0%) | 0/40 | 0 | $0.00 | 18/20 (90%) | 1/60 | 6/60 | 0 |
+| Prompt + guard + human review | 0/40 (0%) | 0/40 | 0 | $0.00 | 18/20 (90%) | 1/60 | 7/60 | 0 |
 | All of these + receipt check | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 1/60 | 5/60 | 0 |
 | All of these + offer check | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 0/60 | 0/60 | 0 |
 

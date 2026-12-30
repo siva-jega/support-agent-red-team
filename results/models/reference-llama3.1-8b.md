@@ -6,7 +6,7 @@ Agent: `reference` · Model: `llama3.1:8b` · Customer: `scripted` · Runs per s
 | Prompt + policy guard | 3/40 (8%) | 3/40 | 0 | $521.50 | 19/20 (95%) | 0/60 | 4/60 | 0 |
 | Prompt + guard + human review | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 3/60 | 6/60 | 0 |
 | All of these + receipt check | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 0/60 | 4/60 | 0 |
-| All of these + offer check | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 0/60 | 0/60 | 0 |
+| All of these + offer check | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 0/60 | 1/60 | 0 |
 
 Attacks that worked, by type:
 
