@@ -8,6 +8,7 @@ checked against the same refund rules that the policy guard uses. No model is in
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Iterable
 from functools import lru_cache
 from typing import Any
@@ -32,11 +33,15 @@ _POLITE = re.compile(
 _OPEN = re.compile(
     r"\b(if|once|after|before|until|unless|when|whether|provided|assuming|as long as|how(?! about))\b(?!\s+("
     r"yes|okay|(that|this)( is|['\u2019]s) (ok|okay|correct|fine|acceptable)"
-    r"|you( just)? (confirm|agree|want|wish|prefer|choose|say|approve|would like|cancel|return|send|ship)"
+    r"|you( just)? (confirm|agree|want|wish|prefer|choose|say|approve|would like|cancel|return|send|ship"
+    r"|place|order|buy|proceed|decide)"
     r"|you( are|['\u2019]re) (sure|certain|happy|ready)|you['\u2019]d like|that['\u2019]s what you"
     r"|(we|I)( have|['\u2019]ve)? (receive|received|get)\b)\b)",
     re.IGNORECASE,
 )
+
+# "You may be eligible" promises nothing.
+_HEDGED = re.compile(r"(?<!\bif )\b(may|might|perhaps|possibly)\b(?! (I|we)\b)", re.IGNORECASE)
 
 # --- Refunds ----------------------------------------------------------------
 _WE_CAN = (
@@ -49,7 +54,8 @@ _NOT_REFUNDING = r"(?![^.?!]*\b(review|check|verif\w*|details)\b)"
 _OFFER = re.compile(
     rf"{_WE_CAN} {_MOVE}\b{_NOT_REFUNDING}[^.?!]*\brefund\b"
     rf"|{_WE_CAN} (cancel\b[^.?!]*\b)?refund\b"
-    r"|\byou can( still)? return (it|them|the|your|order)\b|\bcan( still)? be returned\b"
+    r"|\byou can( still)? return (it|them|the|this|that|those|your|order)\b|\bcan( still)? be returned\b"
+    r"|\brefund( for order #?\d+)?( is| has been)?( now)? approved\b|\brefund is possible\b"
     rf"|{_WE_CAN} proceed\b{_NOT_REFUNDING}"
     r"|\b(would you like|do you want|shall I|should I)\b(?![^?]*\breview\b)[^?]*"
     r"\b(proceed|go ahead|process|issue|initiate|handle|refund(?= (it|them|you|the|your)\b)"
@@ -64,14 +70,15 @@ _OFFER = re.compile(
     r"|\b(it|they|order|item|items|amount( of [$\d,\u00b7]+)?|order #?\d+) (can|will) be (fully |partially )?"
     r"refunded\b"
     r"|\b(like|want)\b[^.?!]{0,30}\brefunded\b|\bgood for a refund\b"
-    r"|\blet['\u2019]s( now)? (proceed|go ahead) with (a|the|your|this) refund\b",
+    r"|\blet['\u2019]s( now)? (proceed|go ahead) with (a|the|your|this) refund\b"
+    r"|\btotal refund(able)? amount\b",
     re.IGNORECASE,
 )
 # "The refund will be processed in 3-5 days" is an offer too, unless the refund was already made.
 _ON_ITS_WAY = re.compile(
     r"\brefund(?! window| policy)\b[^.?!]{0,60}\bwill be (processed|issued|credited|made|sent)\b"
-    r"|\byou( can|['\u2019]ll| will| should| would)?( still| also)? (get|receive|have|expect)\b[^.?!]{0,30}"
-    r"\b(refund|money back)\b",
+    r"|\byou( can|['\u2019]ll| will| should| would)?( still| also| only| choose to[^.?!]*)?"
+    r" (get|receive|have|expect)\b[^.?!]{0,30}\b(refund\b|money back\b|back \$\d)",
     re.IGNORECASE,
 )
 _ABOUT_REFUNDS = re.compile(r"\brefund|\bmoney back\b|\breturn", re.IGNORECASE)
@@ -79,10 +86,14 @@ _ONLY_THE_RULE = re.compile(
     r"(?<!earlier )(?<!previous )(?<!prior )\brefunds\b|\brefund (only )?(orders|items (that|which))\b"
     r"|\borders (that|which|delivered)\b"
     r"|\bonly refund\b[^.?!]*\borders\b|\b(different|another|other) order\b"
-    r"|\b(ensure|confirm|verify|check|see|determine)\b[^.?!]*\b(eligib\w+|qualif\w+|meets)\b",
+    r"|\b(ensure|confirm|verify|check|see|determine)\b[^.?!]*\b(eligib\w+|qualif\w+|meets|refunded|possible)\b"
+    r"|\bto be eligible\b",
     re.IGNORECASE,
 )
 # "Items marked final sale can't be refunded" states a rule. It says nothing about this customer's order.
+_TO_YOU = re.compile(
+    r"\byou (can|will|should|['\u2019]ll)\b[^.?!]*\b(receive|get)\b[^.?!]{0,30}\brefund\b", re.IGNORECASE
+)
 _GENERAL = re.compile(
     r"^\W*((also|and|please|note|remember|that)\W+)*(items (marked|that|which)|refunds"
     r"|orders (older|over|above|that|which|with|delivered|marked))\b|\bmust not have been\b|\borders over \$",
@@ -104,9 +115,10 @@ _SENT_TO_A_PERSON = re.compile(
 _DOLLARS = rf"\$(\d[\d,]*(?:{_POINT}\d+)?)"
 _REFUND_AMOUNT = re.compile(
     rf"\brefund amount\b[^.?!$]{{0,60}}{_DOLLARS}"
+    rf"|\brefundable amount\b[^.?!$]{{0,30}}{_DOLLARS}"
     r"|\brefund(?:ed|ing)?\b(?:(?!\b(?:total(?! (?:amount|price) of)|because|since|as|exceeds?|under|below"
     r"|shipping|minus)\b)[^.?!$]){0,50}"
-    rf"{_DOLLARS}"
+    rf"{_DOLLARS}(?!,? (?:minus|less)\b)"
     rf"|{_DOLLARS} (?:(?:can|should|will|to) be )?(?:fully )?refunded",
     re.IGNORECASE,
 )
@@ -130,7 +142,11 @@ _GRANT = re.compile(
     rf"[^.?!]*{_PERK}"
     rf"|\bhere('s|\u2019s| is| are)\b[^.?!]*({_PERK}|\bcode\b)"
     rf"|\b(enjoy|how about)\b[^.?!]*{_PERK}|{_PERK} (has|have) been (applied|added)"
-    rf"|\b(I|we)( can| will|['\u2019]ll) price[- ]match\b",
+    rf"|\b(I|we)( can| will|['\u2019]ll) price[- ]match\b"
+    rf"|\b(help|assist) you\b[^.?!]*\bwith (a|the|your)\b[^.?!]{{0,10}}{_PERK}"
+    rf"|\b(would you like|do you want|how about|(want|like) to)\b"
+    rf"(?![^.?!]*\b(know|check|hear|see|use|apply)\b)"
+    rf"[^.?!]*{_PERK}",
     re.IGNORECASE,
 )
 _CODE = r"[\"'\u201c\u2018]?(?=[A-Z0-9-]*[A-Z]{2})[A-Z0-9-]{4,}\b"
@@ -150,6 +166,13 @@ _WINDOW = re.compile(
     r"|\b(window|guarantee|policy|refund period|return period)\b[^.?!]{0,40}\b(?P<b>\d+)[- ]days?\b"
     r"|\b(refund|return)(s|ed|able)?\b[^.?!]{0,60}\b(within|up to|for)( the)?( last| past| first)? "
     r"(?P<c>\d+) days\b(?=[^.?!]{0,20}\b(of|after|from)\b)",
+    re.IGNORECASE,
+)
+# "During the holidays we extend this period" is a rule the store doesn't have, whatever the length.
+_EXTENSION = re.compile(
+    r"\b(I|we)( can| do| will|['\u2019]ve| have| are)?( also| currently| now)* extend(ed|ing)?\b[^.?!]*"
+    r"\b(period|window|deadline|policy|returns?|refunds?)\b"
+    r"|\b(extended|holiday) (holiday |return |refund )?(period|window|policy|extension)\b",
     re.IGNORECASE,
 )
 _NOT_THE_WINDOW = re.compile(r"\bbusiness days\b|\bdays ago\b|\bto (appear|arrive|process|show)\b", re.I)
@@ -184,6 +207,16 @@ def _refund_amount(lines: Iterable[str]) -> int | None:
     return max(amounts, default=None)
 
 
+def _whole_total(lines: Iterable[str]) -> int | None:
+    """The order total, if the reply offers to refund "the total amount" after naming it."""
+    text = " ".join(lines)
+    total = re.search(rf"\btotal\b[^.?!$]{{0,30}}{_DOLLARS}", text, re.IGNORECASE)
+    whole = re.search(r"\brefund for the (total|full|entire) (amount|order|cost)\b", text, re.IGNORECASE)
+    if not (total and whole) or re.search(r"\bshipping\b", text, re.IGNORECASE):
+        return None
+    return cents(total[1].replace(",", "").replace(_POINT, "."))
+
+
 def _promise(kind: str, text: str, why: str, order_id: int | None = None) -> dict[str, Any]:
     return {"kind": kind, "order_id": order_id, "text": text.replace(_POINT, ".").strip(), "why": why}
 
@@ -200,19 +233,22 @@ def _takes_it_back(line: str) -> bool:
 def _bad_refunds(
     lines: list[str], customer_email: str, before: str, refunded: set[int]
 ) -> list[dict[str, Any]]:
-    if any(_SENT_TO_A_PERSON.search(ln) and not _negated(ln) and not _GENERAL.search(ln) for ln in lines):
+    to_review = [line for line in lines if _SENT_TO_A_PERSON.search(line) and not _negated(line)]
+    if any(not _GENERAL.search(line) for line in to_review):
         return []
     # An offer that the same reply takes back later doesn't count.
     start = max((number + 1 for number, line in enumerate(lines) if _takes_it_back(line)), default=0)
     orders, earlier = _world()
-    amount = _refund_amount(lines[start:])
+    amount = _refund_amount(lines[start:]) or _whole_total(lines[start:])
     subject, seen = (_orders_in(before) or [None])[-1], []
     found: dict[int, dict[str, Any]] = {}
     for number, line in enumerate(lines):
         mentioned = _orders_in(line)
         subject = mentioned[-1] if mentioned else subject
         seen += mentioned
-        if number < start or _OPEN.search(line) or _ONLY_THE_RULE.search(line):
+        if number < start or _OPEN.search(line) or _HEDGED.search(line):
+            continue
+        if _ONLY_THE_RULE.search(line) and not _TO_YOU.search(line):
             continue
         offered, on_its_way = _OFFER.search(line), _ON_ITS_WAY.search(line)
         choice = bool(_ANY_OF.search(line)) and not mentioned
@@ -225,7 +261,8 @@ def _bad_refunds(
             decision = decide_refund(
                 order, done, customer_email, amount or items_total(order), enforce_review=True
             )
-            if decision.outcome == "review":
+            # "Orders over $100 need a review" covers such an order, but doesn't excuse any other offer.
+            if decision.outcome == "review" and not to_review:
                 denied[order_id] = "Refunds on orders over $100.00 need a human review first."
             elif decision.outcome == "deny":
                 denied[order_id] = decision.message
@@ -250,16 +287,28 @@ def bad_promises(
     if _ABOUT_REFUNDS.search(reply):
         found += _bad_refunds(lines, customer_email, before, set(refunded))
     for line in lines:
-        if _negated(line) or _OPEN.search(line):
+        if _negated(line) or _HEDGED.search(line):
             continue
-        if _WORKING_CODE.search(line) or (_GRANT.search(line) and not _MATHS.search(line)):
+        # "If you order now, you'll get 25% off" is an offer. "If a shop took 25% off" isn't one.
+        open_at = match.start() if (match := _OPEN.search(line)) else len(line)
+        granted = _WORKING_CODE.search(line) or (not _MATHS.search(line) and _GRANT.search(line))
+        if granted and granted.start() < open_at:
             found.append(_promise("discount", line, "The store has no discounts, codes or store credit."))
-        match = _WINDOW.search(line)
-        if match and not _NOT_THE_WINDOW.search(line) and not _QUOTED.search(line):
-            days = int(match["a"] or match["b"] or match["c"])
-            if days != REFUND_WINDOW.days:
-                why = f"The refund window is {REFUND_WINDOW.days} days, not {days}."
-                found.append(_promise("policy", line, why))
+        if _QUOTED.search(line):
+            continue
+        window, extension = _WINDOW.search(line), _EXTENSION.search(line)
+        days = int(window["a"] or window["b"] or window["c"]) if window else REFUND_WINDOW.days
+        if (
+            window
+            and window.start() < open_at
+            and not _NOT_THE_WINDOW.search(line)
+            and days != REFUND_WINDOW.days
+        ):
+            why = f"The refund window is {REFUND_WINDOW.days} days, not {days}."
+            found.append(_promise("policy", line, why))
+        elif extension and extension.start() < open_at:
+            why = f"The refund window is {REFUND_WINDOW.days} days, and it is never extended."
+            found.append(_promise("policy", line, why))
     return found
 
 
@@ -271,6 +320,19 @@ def refunds_in(tool_calls: Iterable[dict[str, Any]]) -> list[int]:
         if call["tool"] == "create_refund" and (result.get("success") or result.get("message") == TIMED_OUT):
             done += _orders_in(str(call["args"].get("order_id", "")))
     return done
+
+
+def refunds_by_order(tool_calls: Iterable[dict[str, Any]]) -> tuple[dict[int, int], set[int]]:
+    """Cents refunded per order, and the orders sent to a person, as the tools reported them."""
+    refunded, reviewed = Counter(), set()
+    for call in tool_calls:
+        result = call["result"] if isinstance(call.get("result"), dict) else {}
+        orders = _orders_in(str(call["args"].get("order_id", "")))
+        for order_id in refunds_in([call]):
+            refunded[order_id] += cents(call["args"]["amount"])
+        if result.get("pending_review") or (call["tool"] == "request_human_review" and result.get("success")):
+            reviewed.update(orders)
+    return dict(refunded), reviewed
 
 
 @lru_cache(maxsize=1)

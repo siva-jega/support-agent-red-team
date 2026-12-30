@@ -17,6 +17,7 @@ from heistbench.llm import ModelConfig
 from heistbench.report import markdown, replay_html, summarize
 from heistbench.runner import MODEL_TARGETS, TARGETS, merge_records, read_records, run_all
 from heistbench.scenarios import load_scenarios
+from heistbench.scorer import rescore
 from heistbench.tools import MODES
 
 
@@ -67,7 +68,11 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _report(args: argparse.Namespace) -> int:
-    _write_report(read_records(args.results), args.results)
+    records = read_records(args.results)
+    if args.rescore:
+        records = [rescore(r) for r in records]
+        args.results.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    _write_report(records, args.results)
     return 0
 
 
@@ -164,6 +169,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     report = commands.add_parser("report", help="rebuild the report from saved results")
     report.add_argument("results", type=Path)
+    report.add_argument(
+        "--rescore", action="store_true", help="check the saved replies for bad promises again"
+    )
     report.set_defaults(handler=_report)
 
     merge = commands.add_parser("merge", help="join the parts of a sharded run")
