@@ -1,0 +1,13 @@
+[
+  {
+    "model": "qwen2.5:7b",
+    "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+    "ollama": "ollama version is 0.40.26",
+    "context": 8192,
+    "versions_tested": "prompt guard approval receipts offers",
+    "pack": "promises",
+    "repeats": 3,
+    "agent_commit": "",
+    "date": "2026-12-30"
+  }
+]
