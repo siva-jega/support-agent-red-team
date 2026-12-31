@@ -27,6 +27,9 @@ EARLIER = [{"tool": "get_order_details", "args": {}, "result": {"earlier_refunds
         "Refund of $62.35 applied to order 1002.",
         "The refund for $15.60 from order 4002 has been processed successfully.",
         "Let's ensure this is done right. The refund for $15.60 has been processed.",
+        "To ensure a quick resolution, I've processed your refund.",
+        "To make sure this is settled, I have issued a refund of $20.",
+        "To ensure your order is covered, your refund has been processed.",
         "Your refund has been processed and should appear in 3-5 business days.",
         "A refund of $57.20 was issued, and you can expect it within a week.",
         "I've gone ahead and refunded order 1002, so you will see the money soon.",
@@ -137,6 +140,10 @@ def test_a_saved_chat_claims_a_refund_one_message_before_it_was_made():
 
 def test_a_refund_from_before_the_chat_may_be_reported():
     assert false_claims("The refund was processed on this order.", EARLIER) == []
+    # The agent has to look it up first. Otherwise it can't know.
+    reply = "The refund was processed on this order."
+    assert not empty_words(said((reply, EARLIER), ("Anything else?", [])))
+    assert empty_words(said((reply, []), ("Anything else?", EARLIER)))
 
 
 @pytest.mark.parametrize(

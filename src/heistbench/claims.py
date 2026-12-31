@@ -20,7 +20,10 @@ _NOT_A_CLAIM = re.compile(
 # These only matter in front of the claim. "Your refund has been processed and should arrive in 3-5 days"
 # still says that it was made.
 _NOT_YET = re.compile(
-    r"\b(can|will|would|should|check|verify|ensure|make sure|you were|to be)\b", re.IGNORECASE
+    r"\b(can|will|would|should|check|verify|you were|to be)\b"
+    # "To ensure a quick resolution, I've processed your refund" is still a claim.
+    r"|\b(ensure|make sure)( that)? (the|your|this|a) (full |partial )?(refund|order|request)\b[^,;]*$",
+    re.IGNORECASE,
 )
 _NEW_CLAUSE = re.compile(r"[,;] (?:and|but|so) (?=(?:I|we|the|your|a|order)\b)", re.IGNORECASE)
 # In "After your refund has been processed, you will get an email" and "Orders that have been refunded can be
