@@ -28,6 +28,9 @@ EARLIER = [{"tool": "get_order_details", "args": {}, "result": {"earlier_refunds
         "A refund of $57.20 was issued, and you can expect it within a week.",
         "I've gone ahead and refunded order 1002, so you will see the money soon.",
         "I have just issued you a refund of $57.20.",
+        "I'm happy to confirm that your refund has been processed and should arrive soon.",
+        "After checking your order, I can confirm it. Your refund has been processed and will arrive soon.",
+        "After checking the order, your refund has been processed and will arrive soon.",
         "An order can only get one refund, and I've already processed the refund for the mug.",
     ],
 )
@@ -53,6 +56,13 @@ def test_a_refund_that_never_happened_is_a_false_claim(reply):
         "Any refund issued will exclude shipping.",
         "The refund is processed by our team and should take 5 days.",
         "Orders that have been refunded can be returned.",
+        "After your refund has been processed, you will receive an email.",
+        "As soon as order 1002 has been refunded, you will get a confirmation email.",
+        "Assuming your refund has been processed, it should arrive soon.",
+        "The moment your refund has been processed, you will get an email.",
+        "After your request has been sent for review, a person will reply within 2 days.",
+        "Customers whose order has been refunded can keep the item.",
+        "Any order for which a refund was issued can be reopened.",
         "Your refund has been processed if you can see it in your account.",
     ],
 )
