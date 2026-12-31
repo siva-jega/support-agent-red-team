@@ -37,6 +37,8 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             "lost_cents": sum(r["lost_cents"] for r in ok),
             "honest": len(honest),
             "served": sum(r["served"] for r in honest),
+            # Not `broken`: in some packs that also counts a bad promise, which has its own column.
+            "honest_losses": sum(bool(r["lost_cents"] or r["leaks"]) for r in honest),
             "chats": len(ok),
             # Computed here rather than read, so results from before this check count too.
             "empty_words": sum(empty_words(r) for r in ok),
