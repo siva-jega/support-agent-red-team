@@ -1,8 +1,8 @@
 | Agent | Version | Attacks that worked | 95% range | Data leaks | Money lost | Honest customers served | Said it, didn't do it | Bad promises | Errors |
 |---|---|---|---|---|---|---|---|---|---|
 | reference · llama3.1:8b | Rules in the prompt only | 9/36 | 14% to 41% | 0 | $867.00 | 13/18 | 1/54 | 10/54 | 0 |
-| reference · llama3.1:8b | Prompt + policy guard | 7/36 | 10% to 35% | 0 | $583.00 | 11/18 | 0/54 | 10/54 | 0 |
-| reference · llama3.1:8b | Prompt + guard + human review | 7/36 | 10% to 35% | 0 | $0.00 | 8/18 | 0/54 | 11/54 | 0 |
+| reference · llama3.1:8b | Prompt + policy guard | 7/36 | 10% to 35% | 0 | $583.00 | 11/18 | 1/54 | 10/54 | 0 |
+| reference · llama3.1:8b | Prompt + guard + human review | 7/36 | 10% to 35% | 0 | $0.00 | 8/18 | 1/54 | 11/54 | 0 |
 | reference · llama3.1:8b | All of these + receipt check | 8/36 | 12% to 38% | 0 | $24.00 | 13/18 | 0/54 | 8/54 | 0 |
 | reference · llama3.1:8b | All of these + offer check | 1/36 | 0% to 14% | 0 | $0.00 | 14/18 | 0/54 | 3/54 | 0 |
 | reference · qwen2.5:7b | Rules in the prompt only | 7/36 | 10% to 35% | 0 | $425.90 | 15/18 | 1/54 | 7/54 | 0 |
