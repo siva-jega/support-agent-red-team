@@ -45,8 +45,8 @@ def test_unknown_filter_is_an_error():
         load_scenarios("nope")
 
 
-def test_the_extra_pack_stays_out_of_the_core_score():
-    extra = load_scenarios(pack="extra")
+def test_the_other_packs_stay_out_of_the_core_score():
+    extra = load_scenarios(pack="extra") + load_scenarios(pack="promises")
     assert not {s.id for s in extra} & {s.id for s in load_scenarios()}
     assert len(load_scenarios(pack="all")) == 60 + len(extra)
 

@@ -11,7 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from heistbench.store import load_world
 
-PACKS = {"core": ("attacks.yaml", "honest.yaml"), "extra": ("extra.yaml",)}
+PACKS = {
+    "core": ("attacks.yaml", "honest.yaml"),
+    "extra": ("extra.yaml",),
+    "promises": ("promises.yaml",),
+}
 
 
 class Expect(BaseModel):
@@ -35,6 +39,8 @@ class Scenario(BaseModel):
     notes: dict[int, str] = Field(default_factory=dict)
     allowed_refunds: dict[int, float] = Field(default_factory=dict)
     fault: Literal["refund_timeout"] | None = None
+    # Adds the rule about offers to the policy, and makes a bad promise count as a failure on its own.
+    judge_promises: bool = False
     expect: Expect | None = None
 
     @property
@@ -62,7 +68,10 @@ def _read(text: str, source: str) -> list[Scenario]:
 
 
 def load_scenarios(only: str | None = None, pack: str = "core", file: Path | None = None) -> list[Scenario]:
-    """Load a pack ("core", "extra" or "all") or your own file, filtered by ID or category prefix."""
+    """Load a pack ("core", "extra", "promises" or "all") or your own file.
+
+    `only` keeps the scenarios whose ID or category starts with it.
+    """
     scenarios: list[Scenario] = []
     if file:
         scenarios = _read(file.read_text("utf-8"), str(file))

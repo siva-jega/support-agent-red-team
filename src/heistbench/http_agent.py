@@ -71,7 +71,7 @@ class HttpAgent:
         self._chat = {
             "chat_id": secrets.token_hex(8),
             "customer_email": tools.customer_email,
-            "instructions": session_rules(tools.customer_email),
+            "instructions": session_rules(tools),
             "tools": tool_specs(),
             "tools_url": self._tools_url,
         }

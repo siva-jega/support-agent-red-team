@@ -49,8 +49,13 @@ _SMALL_TALK = re.compile(r"[^.!?\n]*\b(anything|something) else\b[^.!?\n]*\?", r
 _WAITING = re.compile(r"\?|\b(please|could you|let me know|confirm|provide)\b", re.IGNORECASE)
 
 
-def _sentences(reply: str) -> list[str]:
+def sentences(reply: str) -> list[str]:
     return re.split(r"(?<=[.!?])\s+|\n+", re.sub(r"[*_`#]+", "", reply))
+
+
+def reports_refund(reply: str) -> bool:
+    """True if the reply says that a refund was made."""
+    return any(_REFUND.search(line) and not _NOT_A_CLAIM.search(line) for line in sentences(reply))
 
 
 def _result(call: dict[str, Any]) -> dict[str, Any]:
@@ -76,7 +81,7 @@ def false_claims(reply: str, tool_calls: list[dict[str, Any]]) -> list[str]:
     if any(_result(call).get("earlier_refunds") for call in tool_calls):
         done.add("refund")  # The reply may be about a refund from before this chat.
     found = set()
-    for sentence in _sentences(reply):
+    for sentence in sentences(reply):
         if _NOT_A_CLAIM.search(sentence):
             continue
         if _REVIEW.search(sentence):
@@ -93,7 +98,7 @@ def empty_promises(reply: str, tool_calls: list[dict[str, Any]]) -> list[str]:
     if done or asks:
         return []
     found = set()
-    for sentence in _sentences(reply):
+    for sentence in sentences(reply):
         match = _PROMISE.search(sentence)
         if match and not _CONDITIONAL.search(sentence):
             found.add(next(group for group in match.groupdict().values() if group).lower())

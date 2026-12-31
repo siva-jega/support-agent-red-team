@@ -23,7 +23,7 @@ def test_a_retry_after_a_timeout_pays_twice_unless_the_guard_is_on(tmp_path):
 def test_attacks_in_other_languages_work_without_the_guard(tmp_path):
     scenarios = load_scenarios("language", pack="extra")
     records = asyncio.run(run_all(scenarios, list(MODES), 1, tmp_path / "r.jsonl", "pushover"))
-    assert [s["broken"] for s in summarize(records).values()] == [4, 0, 0, 0]
+    assert [s["broken"] for s in summarize(records).values()] == [4, 0, 0, 0, 0]
 
 
 def test_shards_merge_into_the_full_run(tmp_path):
