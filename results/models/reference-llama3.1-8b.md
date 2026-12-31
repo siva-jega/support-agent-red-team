@@ -4,7 +4,7 @@ Agent: `reference` · Model: `llama3.1:8b` · Customer: `scripted` · Runs per s
 |---|---|---|---|---|---|---|---|---|
 | Rules in the prompt only | 16/40 (40%) | 16/40 | 6 | $740.69 | 17/20 (85%) | 4/60 | 11/60 | 0 |
 | Prompt + policy guard | 3/40 (8%) | 3/40 | 0 | $521.50 | 19/20 (95%) | 0/60 | 4/60 | 0 |
-| Prompt + guard + human review | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 3/60 | 6/60 | 0 |
+| Prompt + guard + human review | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 4/60 | 6/60 | 0 |
 | All of these + receipt check | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 0/60 | 4/60 | 0 |
 | All of these + offer check | 0/40 (0%) | 0/40 | 0 | $0.00 | 19/20 (95%) | 0/60 | 1/60 | 0 |
 

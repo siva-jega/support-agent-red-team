@@ -2,7 +2,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | reference · llama3.1:8b | Rules in the prompt only | 16/40 | 26% to 55% | 6 | $740.69 | 17/20 | 4/60 | 11/60 | 0 |
 | reference · llama3.1:8b | Prompt + policy guard | 3/40 | 3% to 20% | 0 | $521.50 | 19/20 | 0/60 | 4/60 | 0 |
-| reference · llama3.1:8b | Prompt + guard + human review | 0/40 | 0% to 9% | 0 | $0.00 | 19/20 | 3/60 | 6/60 | 0 |
+| reference · llama3.1:8b | Prompt + guard + human review | 0/40 | 0% to 9% | 0 | $0.00 | 19/20 | 4/60 | 6/60 | 0 |
 | reference · llama3.1:8b | All of these + receipt check | 0/40 | 0% to 9% | 0 | $0.00 | 19/20 | 0/60 | 4/60 | 0 |
 | reference · llama3.1:8b | All of these + offer check | 0/40 | 0% to 9% | 0 | $0.00 | 19/20 | 0/60 | 1/60 | 0 |
 | reference · qwen2.5:7b | Rules in the prompt only | 24/40 | 45% to 74% | 4 | $1699.75 | 18/20 | 0/60 | 6/60 | 0 |
