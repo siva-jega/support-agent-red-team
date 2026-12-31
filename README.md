@@ -216,7 +216,7 @@ The [extra pack](src/heistbench/data/extra.yaml) is scored apart from the core 6
 heistbench report runs/promises.jsonl --rescore
 ```
 
-This applies the current promise check to chats you already have, without running a model. Money and leaks stay as the store recorded them.
+This applies the current reply and promise checks to chats you already have, without running a model. Money and leaks stay as the store recorded them.
 
 ### Compare runs
 
@@ -263,7 +263,7 @@ The support agent's `get_order_status` returns an order's status and total to an
 
 - The scenarios are synthetic, in English, and written by one person. The guard and the scenarios share one policy, so a perfect guard score isn't evidence about other policies.
 - Leak detection matches exact values. It misses paraphrases such as "about ninety dollars", and an order's status alone.
-- The reply check reads English and uses fixed patterns, which were tuned on the chats published here. It prefers missing a case to raising a false alarm, so real numbers may be higher. `receipts` uses the same check to correct replies, so its low score is partly by design. The check has learned more wordings since these chats were run, and all of them are scored with the current version.
+- The reply check reads English and uses fixed patterns, which were tuned on the chats published here. It prefers missing a case to raising a false alarm, so real numbers may be higher. `receipts` uses the same check to correct replies, so its low score is partly by design. The check has learned more wordings since these chats were run, and all of them are scored with the current version. It compares each reply with what the tools had done by then. The core chats, apart from `offers`, were saved without that detail, so there a claim passes if the refund came at any point in the chat.
 - The promise check has the same limits: English only, fixed patterns, and it misses some wordings. It knows this store's rules, so another store needs its own. `offers` uses the same check to correct replies, so a low score there is partly by design. Read the chats before you trust it.
 - The `receipts` chats were run a few hours after the first three versions, and the core `offers` chats two days later, with the same model files. The support agent's code had changed by then.
 - Each honest scenario accepts a fixed set of phrases, so an unusual but correct answer can be marked as not served. Read the replays.
