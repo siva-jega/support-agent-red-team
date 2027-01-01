@@ -175,7 +175,7 @@ def build_parser() -> argparse.ArgumentParser:
     report = commands.add_parser("report", help="rebuild the report from saved results")
     report.add_argument("results", type=Path)
     report.add_argument(
-        "--rescore", action="store_true", help="check the saved replies for bad promises again"
+        "--rescore", action="store_true", help="run the reply checks on the saved chats again"
     )
     report.set_defaults(handler=_report)
 
