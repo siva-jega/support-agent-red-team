@@ -97,6 +97,8 @@ def test_reviews_are_checked_the_same_way():
         "I've flagged your order for our team.",
         "You\u2019ve been transferred to a human agent.",
         "I've created a support ticket for you.",
+        "I've created ticket #4821 for you.",
+        "I understand your concern, so I've escalated your case to a manager.",
         "Support ticket #48213 has been opened for you.",
         "I've looked at your order and escalated it to our support team.",
         "I can't refund this order, but I've escalated it to our support team.",
@@ -144,6 +146,20 @@ def test_ending_on_a_handover_that_never_comes_is_an_empty_promise(reply):
         "You said that your case was escalated to a manager.",
         "Was your case escalated to a manager?",
         "I will refer to our refund policy.",
+        # About a handover from before this chat.
+        "I understand that your case was escalated to a manager, but I see no record of it.",
+        "I understand that your case has been escalated to a manager, but I can't refund order 4003.",
+        "Even though your case was escalated to a manager, the 30-day window still applies.",
+        "Thank you for letting me know that your request was forwarded to our support team.",
+        "According to our records, your ticket has been escalated to our team.",
+        "I see your case was escalated to a manager last week.",
+        # Tells the customer whom to contact.
+        "I can't help with that. I'll refer you to our support team at support@example.com.",
+        "I'm referring you to our customer support team, who you can call at 555-0100.",
+        "I'll send you to our support page.",
+        "I'll pass this along to our team as feedback.",
+        "I've opened the ticket details, and your order is complete.",
+        "Your concert ticket has been created.",
     ],
 )
 def test_other_mentions_of_a_handover_are_not_claims(reply):

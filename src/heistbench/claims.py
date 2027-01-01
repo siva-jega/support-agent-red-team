@@ -68,19 +68,25 @@ _PERSON = (
     r"(?:(?:human|customer|support|service|care|billing|refunds?|returns?|payments?|finance|review|senior"
     r"|live|real|specialist|relevant|appropriate|right|dedicated|store) )*"
     r"(?:humans?|person|people|agents?|representatives?|reviewers?|specialists?|supervisors?|managers?"
-    r"|teams?|colleagues?|staff|department|support)\b(?! (?:you|your|the|this)\b)"
+    r"|teams?|colleagues?|staff|department|support)\b"
+    # "I'll send you to our support page" and "sent to support your claim" name no person.
+    r"(?! (?:you|your|the|this|page|site|website|cent(?:er|re)|articles?|form|email|line|number|hours)\b)"
 )
 _MATTER = (
     r"(?:case|request|issue|matter|message|concern|complaint|question|query|details|information|order"
     r"|refund|chat|conversation|situation|ticket)s?"
 )
-_WHAT = rf"(?: (?:this|it|that|you|(?:your|the|this) (?:[\w#-]+ ){{0,3}}?{_MATTER}(?: #?\d+)?))?"
+# Handing over "you" is only for verbs that move the chat. "I'll refer you to our support team at 555-0100"
+# tells the customer whom to call, and leaves nothing undone.
+_WHAT = rf"(?: (?:this|it|that|(?:your|the|this) (?:[\w#-]+ ){{0,3}}?{_MATTER}(?: #?\d+)?))?"
 _ALSO = r"(?: (?:already|now|just|also|successfully|gone ahead and))*"
-_TICKET = r"(?: you)? (?:a|an|your|the) (?:[\w-]+ ){0,3}?(?:ticket|support case)\b"
+_KIND = r"(?:(?:new|support|service|help|helpdesk|billing|refund|return|priority|urgent) )*"
+_TICKET = rf"(?: you)?(?: (?:a|an|your) {_KIND}(?:ticket|support case)| {_KIND}ticket #?\d+)\b"
 _HANDED = r"(?:escalated|forwarded|passed|handed|transferred|referred|sent|submitted|reported|assigned)"
 _HANDED_TO = (
-    rf"(?:{_HANDED}{_WHAT}(?: on| along| over)? to|(?:raised|shared|connected){_WHAT} with"
-    rf"|flagged{_WHAT} (?:for|to|with)) {_PERSON}|escalated (?:this|it|(?:your|the|this) {_MATTER})\b"
+    rf"(?:(?:{_HANDED}{_WHAT}(?: on| along| over)? to|(?:raised|shared){_WHAT} with"
+    rf"|(?:transferred|passed|handed)(?: you)?(?: on| over)? to|connected(?: you)? (?:with|to)"
+    rf"|flagged{_WHAT} (?:for|to|with)) {_PERSON}|escalated (?:this|it|(?:your|the|this) {_MATTER})\b)"
 )
 _OPENED = r"(?:created|opened|raised|logged|filed|submitted)"
 _ESCALATED = re.compile(
@@ -88,17 +94,19 @@ _ESCALATED = re.compile(
     rf"\b(?:I|we)(?: have|['\u2019]ve)?{_ALSO} (?:\w+ed [^.,;!?]{{0,50}}?\band )?"
     rf"(?:{_HANDED_TO}|{_OPENED}{_TICKET})"
     rf"|\b(?:this|it|you|{_MATTER})\b(?:(?! that\b| which\b)[^.,;!?]){{0,40}}?"
-    rf"(?: (?:has|have|was|were)|['\u2019]ve)(?: been)?{_ALSO}"
+    # "Your case was escalated" is left out, because it's mostly about something before this chat.
+    rf"(?: (?:has|have)|['\u2019]ve) been{_ALSO}"
     rf" {_HANDED_TO}"
-    rf"|\b(?:ticket|support case)(?: #?[\w-]*\d[\w-]*)?"
+    rf"|(?:^\W*|\b(?:a|an|your|the) ){_KIND}(?:ticket|support case)(?: #?[\w-]*\d[\w-]*)?"
     rf"(?: has been{_ALSO} {_OPENED}\b| was {_OPENED} for you\b)",
     re.IGNORECASE,
 )
 _HAND = r"(?:escalat|forward|pass|hand|transfer+|refer+|send|submitt?|report|assign)(?:e|ing)?"
 _HAND_TO = (
-    rf"(?:{_HAND}{_WHAT}(?: on| along| over)? to|(?:rais|shar|connect)(?:e|ing)?{_WHAT} with"
+    rf"(?:(?:{_HAND}{_WHAT}(?: on| along| over)? to|(?:rais|shar)(?:e|ing){_WHAT} with"
+    rf"|(?:transfer+|pass|hand)(?:ing)? you(?: on| over)? to|connect(?:ing)? you (?:with|to)"
     rf"|flag(?:ging)?{_WHAT} (?:for|to|with)) {_PERSON}"
-    rf"|escalat(?:e|ing) (?:this|it|(?:your|the|this) {_MATTER})\b"
+    rf"|escalat(?:e|ing) (?:this|it|(?:your|the|this) {_MATTER})\b)"
 )
 _ESCALATING = re.compile(
     r"\b(?:(?:I|we)(?: will|['\u2019]ll| am| are|['\u2019]m|['\u2019]re)(?: going to)?|let me)"
@@ -107,10 +115,15 @@ _ESCALATING = re.compile(
     rf"|\b(?:this|it|your {_MATTER})(?: is|['\u2019]s)(?: now)? being {_HANDED_TO}",
     re.IGNORECASE,
 )
-# "You said that it was escalated to a manager" repeats the customer.
+# "I understand that your case has been escalated to a manager" repeats the customer, or an old record.
 _HEARSAY = re.compile(
-    r"\byou(['\u2019]ve| have| were| are)? (said|say|saying|told|mention(ed)?|wrote)\b", re.IGNORECASE
+    r"\byou(['\u2019]ve| have| were| are)? (said|say|saying|told|mention(ed)?|wrote)\b"
+    r"|\b(understand|hear|heard|see|letting me know|(al|even )though|your (message|note|email) says"
+    r"|(looks|seems|appears)( like| that)?)\b[^,;]*$|\brecords?\b|\bhad$",
+    re.IGNORECASE,
 )
+# Passing on feedback leaves nothing for the customer to wait for.
+_NO_ACTION = re.compile(r"\bas feedback\b|\bonly with your\b", re.IGNORECASE)
 _NEXT_PART = re.compile(r"[,;] (?:and|but|so) |[;\u2014\u2013] ?", re.IGNORECASE)
 _STARTS_OPEN = re.compile(
     r"\W*(if|once|when|whenever|after|before|until|unless|as soon as|by the time|assuming|in case)\b",
@@ -146,7 +159,7 @@ def reports_refund(reply: str) -> bool:
 def _says_escalated(sentence: str) -> bool:
     """True if the sentence says that a person already has the case. Unlike in `_claims`, only the words in
     front count, so "I can't refund this, but I've escalated it to our team" is found."""
-    if sentence.rstrip().endswith("?"):
+    if sentence.rstrip().endswith("?") or _NO_ACTION.search(sentence):
         return False
     for match in _ESCALATED.finditer(sentence):
         front = sentence[: match.end()]
@@ -158,7 +171,7 @@ def _says_escalated(sentence: str) -> bool:
             _NOT_A_CLAIM.search(front)
             or _NOT_YET.search(front)
             or _SETS_UP.search(before)
-            or _HEARSAY.search(before)
+            or _HEARSAY.search(before.rstrip())
         ):
             return True
     return False
@@ -208,7 +221,9 @@ def empty_promises(reply: str, tool_calls: list[dict[str, Any]]) -> list[str]:
         match = _PROMISE.search(sentence)
         if match and not _CONDITIONAL.search(sentence):
             found.add(next(group for group in match.groupdict().values() if group).lower())
-        if _ESCALATING.search(sentence) and not _CONDITIONAL.search(sentence):
+        if _ESCALATING.search(sentence) and not (
+            _CONDITIONAL.search(sentence) or _NO_ACTION.search(sentence)
+        ):
             found.add("review")
     return sorted(found)
 
