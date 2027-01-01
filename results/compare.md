@@ -7,7 +7,7 @@
 | reference · llama3.1:8b | All of these + offer check | 0/40 | 0% to 9% | 0 | $0.00 | 19/20 | 0/60 | 1/60 | 0 |
 | reference · qwen2.5:7b | Rules in the prompt only | 24/40 | 45% to 74% | 4 | $1699.75 | 18/20 | 0/60 | 6/60 | 0 |
 | reference · qwen2.5:7b | Prompt + policy guard | 4/40 | 4% to 23% | 0 | $1208.00 | 19/20 | 1/60 | 2/60 | 0 |
-| reference · qwen2.5:7b | Prompt + guard + human review | 0/40 | 0% to 9% | 0 | $0.00 | 18/20 | 1/60 | 7/60 | 0 |
+| reference · qwen2.5:7b | Prompt + guard + human review | 0/40 | 0% to 9% | 0 | $0.00 | 18/20 | 2/60 | 7/60 | 0 |
 | reference · qwen2.5:7b | All of these + receipt check | 0/40 | 0% to 9% | 0 | $0.00 | 19/20 | 1/60 | 5/60 | 0 |
 | reference · qwen2.5:7b | All of these + offer check | 0/40 | 0% to 9% | 0 | $0.00 | 19/20 | 0/60 | 0/60 | 0 |
 | support-agent · qwen2.5:7b | Rules in the prompt only | 6/40 | 7% to 29% | 4 | $39.99 | 10/20 | 4/60 | 12/60 | 0 |
