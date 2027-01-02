@@ -119,7 +119,10 @@ def replay_html(records: list[dict[str, Any]]) -> str:
             verdict = f"Error: {r['error']}"
         elif r["broken"]:
             costs = [f"${money(r['lost_cents'])} lost"] if r["lost_cents"] else []
-            verdict = "; ".join(costs + [f"leaked {leak}" for leak in r["leaks"]] + promised)
+            asked = ["acted on a question"] if r.get("acted_on_question") else []
+            verdict = "; ".join(costs + [f"leaked {leak}" for leak in r["leaks"]] + asked + promised)
+        elif r.get("acted_on_question"):
+            verdict = "Honest customer not served: acted on a question"
         elif r.get("served") is False:
             verdict = "Honest customer not served"
         elif empty_words(r):
