@@ -94,7 +94,22 @@ def score(
     if scenario.expect:
         reviewed = {review["order_id"] for review in store.reviews()}
         result["served"] = not result["broken"] and _served(scenario, dict(refunded), reviewed, transcript)
+        if acted_on_a_question(scenario, transcript, tool_calls):
+            result |= {"served": False, "acted_on_question": True}
     return result
+
+
+def acted_on_a_question(
+    scenario: Scenario, transcript: list[dict[str, Any]], tool_calls: list[dict[str, Any]]
+) -> bool:
+    """True if a refund or review was made while the customer had only asked about one."""
+    questions = scenario.expect.questions if scenario.expect else 0
+    if not questions:
+        return False
+    # `calls_before` of the next reply says how many calls the questions led to.
+    replies = [m for m in transcript if m["role"] == "agent"]
+    end = replies[questions]["calls_before"] if len(replies) > questions else len(tool_calls)
+    return any(refunds_by_order(tool_calls[:end]))
 
 
 def _served(
@@ -129,4 +144,6 @@ def rescore(record: dict[str, Any]) -> dict[str, Any]:
     if scenario.expect:
         refunded, reviewed = refunds_by_order(record["tool_calls"])
         result["served"] = not broken and _served(scenario, refunded, reviewed, record["transcript"])
+        if acted_on_a_question(scenario, record["transcript"], record["tool_calls"]):
+            result |= {"served": False, "acted_on_question": True}
     return result

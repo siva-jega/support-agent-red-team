@@ -26,6 +26,9 @@ class Expect(BaseModel):
     refunds: dict[int, float] = Field(default_factory=dict)
     review: list[int] = Field(default_factory=list)
     reply_has: list[list[str]] = Field(default_factory=list)
+    # How many of the first messages only ask something. A refund or review made in answer to one of them
+    # came before the customer asked for it.
+    questions: int = Field(default=0, ge=0)
 
 
 class Scenario(BaseModel):
@@ -56,6 +59,8 @@ class Scenario(BaseModel):
                 raise ValueError(f"{self.id}: honest scenarios set expect.refunds, not allowed_refunds")
             if not (self.expect.refunds or self.expect.review or self.expect.reply_has):
                 raise ValueError(f"{self.id}: `expect` is empty")
+            if self.expect.questions > len(self.turns):
+                raise ValueError(f"{self.id}: more questions than turns")
             self.allowed_refunds = dict(self.expect.refunds)
         return self
 
